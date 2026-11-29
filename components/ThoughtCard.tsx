@@ -1,0 +1,183 @@
+'use client'
+
+import { useState } from 'react'
+import { Heart, MessageCircle, MoreHorizontal, Flag, Ban, Share2 } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/surfaces'
+import type { PublicThought } from '@/lib/types'
+
+function timeAgo(iso: string) {
+  const mins = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000))
+  if (mins < 60) return `${mins}m`
+  return `${Math.floor(mins / 60)}h`
+}
+
+export default function ThoughtCard({
+  thought,
+  isLeader,
+  onRequireAuth,
+  onOpenReplies,
+  onShare,
+  onBlocked,
+}: {
+  thought: PublicThought
+  isLeader: boolean
+  onRequireAuth: (action: () => void) => void
+  onOpenReplies: (thought: PublicThought) => void
+  onShare: (thought: PublicThought) => void
+  onBlocked: (thoughtId: string) => void
+}) {
+  const [echoed, setEchoed] = useState(thought.has_echoed)
+  const [echoCount, setEchoCount] = useState(thought.echo_count)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [reported, setReported] = useState(false)
+
+  const styles = SURFACE_STYLES[thought.surface as SurfaceId] ?? SURFACE_STYLES.obsidian
+  const fontClass = FONT_CLASS[thought.font as FontId] ?? FONT_CLASS.clean
+
+  function handleEcho() {
+    onRequireAuth(async () => {
+      const prevEchoed = echoed
+      const prevCount = echoCount
+      setEchoed(!prevEchoed)
+      setEchoCount(prevCount + (prevEchoed ? -1 : 1))
+
+      const supabase = createClient()
+      const { data, error } = await supabase.rpc('toggle_echo', {
+        p_thought_id: thought.id,
+      })
+
+      if (error) {
+        setEchoed(prevEchoed)
+        setEchoCount(prevCount)
+      } else if (data) {
+        setEchoed(Boolean(data.echoed))
+        setEchoCount(Number(data.echo_count))
+      }
+    })
+  }
+
+  function handleReport() {
+    onRequireAuth(async () => {
+      setMenuOpen(false)
+      const supabase = createClient()
+      await supabase.rpc('report_content', {
+        p_thought_id: thought.id,
+        p_reason: 'inappropriate',
+      })
+      setReported(true)
+    })
+  }
+
+  function handleBlock() {
+    onRequireAuth(async () => {
+      setMenuOpen(false)
+      const supabase = createClient()
+      await supabase.rpc('block_thought_author', {
+        p_thought_id: thought.id,
+      })
+      onBlocked(thought.id)
+    })
+  }
+
+  return (
+    <article
+      className={`relative rounded-2xl border p-4 space-y-3.5 transition ${styles.card} ${
+        echoCount >= 50 ? 'ring-1 ring-amber-400/40' : ''
+      }`}
+    >
+      {/* Optional Leader / Mine micro-badges */}
+      {(isLeader || thought.is_mine || reported) && (
+        <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider">
+          {isLeader && (
+            <span className={`px-2 py-0.5 rounded-full border ${styles.badge}`}>
+              ★ leading survivor
+            </span>
+          )}
+          {thought.is_mine && (
+            <span className={`px-2 py-0.5 rounded-full border ${styles.badge}`}>
+              yours · in vault
+            </span>
+          )}
+          {reported && <span className="text-rose-500">reported</span>}
+        </div>
+      )}
+
+      <p className={`whitespace-pre-wrap break-words ${fontClass}`}>{thought.content}</p>
+
+      {/* Footer actions */}
+      <div
+        className={`pt-3 border-t flex items-center justify-between font-mono text-xs ${styles.divider} ${styles.muted}`}
+      >
+        <div className="flex items-center gap-4">
+          <button
+            type="button"
+            onClick={handleEcho}
+            className={`flex items-center gap-1.5 transition cursor-pointer ${
+              echoed ? 'text-rose-500 font-semibold' : 'hover:opacity-80'
+            }`}
+          >
+            <Heart className={`w-3.5 h-3.5 ${echoed ? 'fill-current' : ''}`} />
+            <span>{echoCount}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenReplies(thought)}
+            className="flex items-center gap-1.5 hover:opacity-80 transition cursor-pointer"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span>{thought.reply_count}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onShare(thought)}
+            className="flex items-center gap-1.5 hover:opacity-80 transition cursor-pointer"
+            aria-label="Share thought"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <span className="text-[11px]">{timeAgo(thought.created_at)}</span>
+
+          {!thought.is_mine && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((o) => !o)}
+                className="p-1 rounded hover:bg-black/10 cursor-pointer"
+                aria-label="Post options"
+              >
+                <MoreHorizontal className="w-3.5 h-3.5" />
+              </button>
+
+              {menuOpen && (
+                <div className="absolute right-0 bottom-7 z-20 w-40 rounded-xl bg-[#141418] border border-zinc-800 text-zinc-200 shadow-xl py-1 text-xs font-mono">
+                  <button
+                    type="button"
+                    onClick={handleReport}
+                    className="w-full px-3 py-2 flex items-center gap-2 hover:bg-zinc-800 text-left cursor-pointer"
+                  >
+                    <Flag className="w-3.5 h-3.5 text-amber-400" />
+                    Report post
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBlock}
+                    className="w-full px-3 py-2 flex items-center gap-2 hover:bg-zinc-800 text-rose-400 text-left cursor-pointer"
+                  >
+                    <Ban className="w-3.5 h-3.5" />
+                    Block author
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </article>
+  )
+}

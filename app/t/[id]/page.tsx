@@ -1,0 +1,125 @@
+import Link from 'next/link'
+import type { Metadata } from 'next'
+import { ArrowRight, Flame, Heart, MessageCircle } from 'lucide-react'
+import { createClient } from '@/lib/supabase/server'
+import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/surfaces'
+
+export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}): Promise<Metadata> {
+  const { id } = await params
+  const supabase = await createClient()
+  const { data: thought } = await supabase
+    .from('public_thoughts')
+    .select('content')
+    .eq('id', id)
+    .maybeSingle()
+
+  if (!thought) {
+    return {
+      title: 'Thought wiped — kyt',
+      description: 'Everything on kyt vanishes every 24 hours. Join the current cycle.',
+    }
+  }
+
+  const snippet = thought.content.slice(0, 120)
+  return {
+    title: `"${snippet}" — kyt`,
+    description: 'Anonymous thought. Vanishes at 00:00 UTC — key yours before the wipe.',
+  }
+}
+
+export default async function SharedThoughtPage({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}) {
+  const { id } = await params
+  const supabase = await createClient()
+
+  const { data: thought } = await supabase
+    .from('public_thoughts')
+    .select('id, content, surface, font, echo_count, reply_count, created_at')
+    .eq('id', id)
+    .maybeSingle()
+
+  if (!thought) {
+    return (
+      <main className="flex-1 px-5 py-12 flex flex-col justify-between">
+        <div className="font-mono font-bold tracking-tighter text-lg">kyt</div>
+
+        <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950 p-8 text-center space-y-4">
+          <Flame className="w-6 h-6 mx-auto text-amber-400" />
+          <div className="space-y-1.5">
+            <h1 className="text-lg font-semibold">This thought burned in the 24h wipe.</h1>
+            <p className="text-sm text-zinc-400 leading-relaxed">
+              Every post on kyt vanishes at 00:00 UTC. Jump into today's live board before it
+              resets again.
+            </p>
+          </div>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white text-black font-mono text-xs font-semibold hover:bg-zinc-200 transition"
+          >
+            Enter live board <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <p className="font-mono text-[11px] text-center text-zinc-600">
+          key your thoughts · wipes every 24h
+        </p>
+      </main>
+    )
+  }
+
+  const styles = SURFACE_STYLES[thought.surface as SurfaceId] ?? SURFACE_STYLES.obsidian
+  const fontClass = FONT_CLASS[thought.font as FontId] ?? FONT_CLASS.clean
+
+  return (
+    <main className="flex-1 px-5 py-8 flex flex-col justify-between">
+      <div className="flex items-center justify-between">
+        <Link href="/" className="font-mono font-bold tracking-tighter text-lg">
+          kyt
+        </Link>
+        <span className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400">
+          live · wipes at 00:00 UTC
+        </span>
+      </div>
+
+      <div className="space-y-5 my-auto">
+        <article className={`rounded-2xl border p-5 space-y-4 ${styles.card}`}>
+          <p className={`whitespace-pre-wrap break-words ${fontClass}`}>{thought.content}</p>
+          <div
+            className={`pt-3 border-t flex items-center justify-between font-mono text-xs ${styles.divider} ${styles.muted}`}
+          >
+            <div className="flex items-center gap-4">
+              <span className="flex items-center gap-1.5">
+                <Heart className="w-3.5 h-3.5" /> {thought.echo_count}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <MessageCircle className="w-3.5 h-3.5" /> {thought.reply_count}
+              </span>
+            </div>
+            <span>anonymous</span>
+          </div>
+        </article>
+
+        <Link
+          href="/"
+          className="w-full py-3.5 px-4 rounded-2xl bg-white text-black font-mono text-xs font-semibold flex items-center justify-center gap-2 hover:bg-zinc-200 transition"
+        >
+          Echo, reply, or key yours on the live board
+          <ArrowRight className="w-4 h-4" />
+        </Link>
+      </div>
+
+      <p className="font-mono text-[11px] text-center text-zinc-600">
+        anonymous publicly · saved in your private vault
+      </p>
+    </main>
+  )
+}

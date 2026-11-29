@@ -1,0 +1,190 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { ArrowUp, X } from 'lucide-react'
+import type { PublicThought } from './ComposerDrawer'
+
+type PublicReply = {
+  id: string
+  thought_id: string
+  alias: string
+  content: string
+  created_at: string
+  is_mine: boolean
+}
+
+export default function ReplyDrawer({
+  thought,
+  isSignedIn,
+  onClose,
+  onRequireAuth,
+  onReplyCountChange,
+}: {
+  thought: PublicThought | null
+  isSignedIn: boolean
+  onClose: () => void
+  onRequireAuth: (action: () => void) => void
+  onReplyCountChange: (thoughtId: string, count: number) => void
+}) {
+  const [replies, setReplies] = useState<PublicReply[]>([])
+  const [loading, setLoading] = useState(false)
+  const [text, setText] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!thought) return
+    setLoading(true)
+    setError(null)
+    fetch(`/api/replies?thoughtId=${encodeURIComponent(thought.id)}`)
+      .then((r) => r.json())
+      .then((d) => setReplies(d.replies ?? []))
+      .catch(() => setError('Could not load thread.'))
+      .finally(() => setLoading(false))
+  }, [thought])
+
+  async function handleSend() {
+    if (!thought || !text.trim() || sending) return
+    if (!isSignedIn) {
+      onRequireAuth(() => {})
+      return
+    }
+
+    setSending(true)
+    setError(null)
+
+    try {
+      const res = await fetch('/api/replies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ thoughtId: thought.id, content: text }),
+      })
+      const data = await res.json()
+
+      if (!res.ok) {
+        setError(data.error ?? 'Could not send reply.')
+        return
+      }
+
+      setReplies((prev) => [...prev, data.reply])
+      onReplyCountChange(thought.id, data.reply_count)
+      setText('')
+    } catch {
+      setError('Network error.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <AnimatePresence>
+      {thought && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end justify-center"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[430px] max-h-[82dvh] bg-[#0E0E11] border-t border-zinc-800 rounded-t-3xl flex flex-col"
+          >
+            {/* Header */}
+            <div className="px-5 py-4 border-b border-zinc-900 flex items-center justify-between">
+              <span className="font-mono text-xs uppercase tracking-widest text-zinc-400">
+                Anonymous Thread
+              </span>
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
+                aria-label="Close thread"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Original Thought */}
+            <div className="px-5 py-3.5 bg-zinc-950/70 border-b border-zinc-900 space-y-1.5">
+              <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-200">
+                OP
+              </span>
+              <p className="text-sm text-zinc-200 leading-relaxed">{thought.content}</p>
+            </div>
+
+            {/* Replies list */}
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+              {loading ? (
+                <p className="text-xs font-mono text-zinc-500 text-center py-6">
+                  loading aliases...
+                </p>
+              ) : replies.length === 0 ? (
+                <p className="text-xs font-mono text-zinc-500 text-center py-6">
+                  No replies yet. First reply gets #01.
+                </p>
+              ) : (
+                replies.map((r) => (
+                  <div
+                    key={r.id}
+                    className="rounded-xl bg-[#141418] border border-zinc-800/70 p-3 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between font-mono text-[11px]">
+                      <span
+                        className={`px-1.5 py-0.5 rounded ${
+                          r.alias === 'OP'
+                            ? 'bg-zinc-100 text-black font-semibold'
+                            : 'bg-zinc-800 text-zinc-300'
+                        }`}
+                      >
+                        {r.alias}
+                      </span>
+                      {r.is_mine && <span className="text-zinc-500">you</span>}
+                    </div>
+                    <p className="text-sm text-zinc-200 leading-relaxed break-words">
+                      {r.content}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Reply composer */}
+            <div className="p-4 border-t border-zinc-900 space-y-2">
+              {error && <p className="text-xs font-mono text-rose-400">{error}</p>}
+              <div className="flex items-center gap-2">
+                <input
+                  value={text}
+                  onChange={(e) => setText(e.target.value.slice(0, 200))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSend()
+                  }}
+                  placeholder={
+                    isSignedIn
+                      ? 'Reply anonymously (max 200 chars)...'
+                      : 'Sign in to join this thread...'
+                  }
+                  className="flex-1 bg-zinc-950 border border-zinc-800 rounded-full px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-zinc-600"
+                />
+                <button
+                  type="button"
+                  onClick={handleSend}
+                  disabled={sending || (isSignedIn && !text.trim())}
+                  className="p-2.5 rounded-full bg-white text-black hover:bg-zinc-200 disabled:opacity-40 cursor-pointer"
+                  aria-label="Send reply"
+                >
+                  <ArrowUp className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}

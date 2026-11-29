@@ -1,0 +1,315 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Check, Copy, Download, Share2, X } from 'lucide-react'
+import type { PublicThought } from '@/lib/types'
+import type { FontId, SurfaceId } from '@/lib/surfaces'
+
+const CANVAS_THEMES: Record<
+  SurfaceId,
+  { bg: string; bgEnd?: string; card: string; border: string; text: string; muted: string }
+> = {
+  obsidian: {
+    bg: '#050507',
+    card: '#111114',
+    border: '#27272A',
+    text: '#F4F4F5',
+    muted: '#71717A',
+  },
+  receipt: {
+    bg: '#141311',
+    card: '#F4F1EA',
+    border: '#D8D1C2',
+    text: '#18181B',
+    muted: '#71717A',
+  },
+  sticky: {
+    bg: '#161409',
+    card: '#FEF08A',
+    border: '#EAB308',
+    text: '#18181B',
+    muted: '#713F12',
+  },
+  dusk: {
+    bg: '#090714',
+    bgEnd: '#07121E',
+    card: '#161126',
+    border: '#4F46E5',
+    text: '#F4F4F5',
+    muted: '#A5B4FC',
+  },
+  terminal: {
+    bg: '#020704',
+    card: '#050D07',
+    border: '#10B981',
+    text: '#6EE7B7',
+    muted: '#059669',
+  },
+  newsprint: {
+    bg: '#141413',
+    card: '#E7E5DF',
+    border: '#A1A1AA',
+    text: '#18181B',
+    muted: '#52525B',
+  },
+}
+
+function getCanvasFont(font: FontId) {
+  switch (font) {
+    case 'mono':
+      return { font: '500 44px monospace', lineHeight: 66, uppercase: false }
+    case 'serif':
+      return { font: '400 62px Georgia, serif', lineHeight: 82, uppercase: false }
+    case 'loud':
+      return { font: '700 60px sans-serif', lineHeight: 74, uppercase: true }
+    default:
+      return { font: '500 48px system-ui, sans-serif', lineHeight: 68, uppercase: false }
+  }
+}
+
+function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
+  const lines: string[] = []
+  for (const paragraph of text.split('\n')) {
+    const words = paragraph.split(' ')
+    let current = ''
+    for (const word of words) {
+      const test = current ? `${current} ${word}` : word
+      if (ctx.measureText(test).width > maxWidth && current) {
+        lines.push(current)
+        current = word
+      } else {
+        current = test
+      }
+    }
+    lines.push(current)
+  }
+  return lines.slice(0, 12)
+}
+
+export default function ShareModal({
+  thought,
+  cycleNumber,
+  onClose,
+}: {
+  thought: PublicThought | null
+  cycleNumber: number
+  onClose: () => void
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [sharing, setSharing] = useState(false)
+
+  useEffect(() => {
+    if (!thought) {
+      setPreviewUrl(null)
+      return
+    }
+
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    const W = 1080
+    const H = 1920
+    canvas.width = W
+    canvas.height = H
+
+    const theme = CANVAS_THEMES[thought.surface] ?? CANVAS_THEMES.obsidian
+
+    // Background
+    if (theme.bgEnd) {
+      const grad = ctx.createLinearGradient(0, 0, W, H)
+      grad.addColorStop(0, theme.bg)
+      grad.addColorStop(1, theme.bgEnd)
+      ctx.fillStyle = grad
+    } else {
+      ctx.fillStyle = theme.bg
+    }
+    ctx.fillRect(0, 0, W, H)
+
+    // Top brand bar
+    ctx.fillStyle = '#F4F4F5'
+    ctx.font = '700 46px monospace'
+    ctx.fillText('kyt', 96, 210)
+
+    ctx.fillStyle = '#71717A'
+    ctx.font = '500 28px monospace'
+    const cycleLabel = `CYCLE #${String(cycleNumber).padStart(3, '0')} · WIPES AT 00:00 UTC`
+    ctx.fillText(cycleLabel, 96, 265)
+
+    // Main thought card
+    const cardX = 88
+    const cardY = 420
+    const cardW = W - 176
+    const cardH = 980
+
+    ctx.fillStyle = theme.card
+    ctx.strokeStyle = theme.border
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.roundRect(cardX, cardY, cardW, cardH, 44)
+    ctx.fill()
+    ctx.stroke()
+
+    // Thought content
+    const typo = getCanvasFont(thought.font)
+    ctx.fillStyle = theme.text
+    ctx.font = typo.font
+    const displayContent = typo.uppercase ? thought.content.toUpperCase() : thought.content
+    const lines = wrapLines(ctx, displayContent, cardW - 128)
+    const blockHeight = lines.length * typo.lineHeight
+    let startY = cardY + Math.max(150, (cardH - 180 - blockHeight) / 2 + 50)
+
+    for (const line of lines) {
+      ctx.fillText(line, cardX + 64, startY)
+      startY += typo.lineHeight
+    }
+
+    // Card divider & meta
+    ctx.strokeStyle = theme.border
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(cardX + 64, cardY + cardH - 130)
+    ctx.lineTo(cardX + cardW - 64, cardY + cardH - 130)
+    ctx.stroke()
+
+    ctx.fillStyle = theme.muted
+    ctx.font = '500 30px monospace'
+    ctx.fillText(`${thought.echo_count} echoes · ${thought.reply_count} replies`, cardX + 64, cardY + cardH - 65)
+    ctx.textAlign = 'right'
+    ctx.fillText('anonymous', cardX + cardW - 64, cardY + cardH - 65)
+    ctx.textAlign = 'left'
+
+    // Bottom CTA
+    ctx.fillStyle = '#A1A1AA'
+    ctx.font = '500 30px monospace'
+    ctx.textAlign = 'center'
+    ctx.fillText('vanishes in 24h · key yours before midnight', W / 2, 1620)
+    ctx.fillStyle = '#52525B'
+    ctx.font = '500 26px monospace'
+    ctx.fillText(window.location.host, W / 2, 1675)
+    ctx.textAlign = 'left'
+
+    setPreviewUrl(canvas.toDataURL('image/png'))
+  }, [thought, cycleNumber])
+
+  async function handleCopyLink() {
+    if (!thought) return
+    const url = `${window.location.origin}/t/${thought.id}`
+    await navigator.clipboard.writeText(url)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1800)
+  }
+
+  async function handleShareOrDownload() {
+    if (!canvasRef.current || !thought) return
+    setSharing(true)
+
+    try {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvasRef.current?.toBlob(resolve, 'image/png')
+      )
+      if (!blob) return
+
+      const file = new File([blob], `kyt-${thought.id.slice(0, 8)}.png`, {
+        type: 'image/png',
+      })
+      const shareUrl = `${window.location.origin}/t/${thought.id}`
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'kyt — key your thoughts',
+          text: 'Vanishes in 24h. Drop yours before midnight:',
+          url: shareUrl,
+        })
+      } else {
+        const link = document.createElement('a')
+        link.download = `kyt-${thought.id.slice(0, 8)}.png`
+        link.href = URL.createObjectURL(blob)
+        link.click()
+        URL.revokeObjectURL(link.href)
+      }
+    } catch {
+      // User dismissed native share sheet
+    } finally {
+      setSharing(false)
+    }
+  }
+
+  return (
+    <AnimatePresence>
+      {thought && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ y: 40, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 40, opacity: 0 }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[390px] bg-[#0E0E11] border border-zinc-800 rounded-3xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-xs uppercase tracking-widest text-zinc-400">
+                9:16 Story Card
+              </span>
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
+                aria-label="Close share modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <canvas ref={canvasRef} className="hidden" />
+
+            {previewUrl && (
+              <div className="flex justify-center">
+                <img
+                  src={previewUrl}
+                  alt="kyt Story card preview"
+                  className="h-[340px] w-auto rounded-2xl border border-zinc-800 shadow-2xl"
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 font-mono text-xs flex items-center justify-center gap-1.5 hover:bg-zinc-800 transition cursor-pointer"
+              >
+                {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? 'copied link' : 'copy link'}
+              </button>
+
+              <button
+                type="button"
+                disabled={sharing}
+                onClick={handleShareOrDownload}
+                className="py-2.5 px-3 rounded-xl bg-white text-black font-mono text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-zinc-200 transition cursor-pointer disabled:opacity-50"
+              >
+                {typeof navigator !== 'undefined' && 'share' in navigator ? (
+                  <Share2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Download className="w-3.5 h-3.5" />
+                )}
+                {sharing ? 'preparing...' : 'story png'}
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}

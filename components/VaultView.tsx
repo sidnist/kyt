@@ -1,0 +1,268 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { Heart, Lock, MessageCircle, Trash2, Trophy } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/surfaces'
+import type { Survivor, VaultThought } from '@/lib/types'
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
+export default function VaultView({
+  isSignedIn,
+  vaultThoughts,
+  survivors,
+  onOpenAuth,
+  onDeleted,
+}: {
+  isSignedIn: boolean
+  vaultThoughts: VaultThought[]
+  survivors: Survivor[]
+  onOpenAuth: () => void
+  onDeleted: (thoughtId: string) => void
+}) {
+  const [subTab, setSubTab] = useState<'mine' | 'survivors'>(
+    isSignedIn ? 'mine' : 'survivors'
+  )
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+
+  const stats = useMemo(() => {
+    const totalEchoes = vaultThoughts.reduce((sum, t) => sum + t.echo_count, 0)
+    return { count: vaultThoughts.length, totalEchoes }
+  }, [vaultThoughts])
+
+  async function handleDelete(thoughtId: string) {
+    setDeletingId(thoughtId)
+    const supabase = createClient()
+    const { error } = await supabase.from('thoughts').delete().eq('id', thoughtId)
+    setDeletingId(null)
+    setConfirmId(null)
+
+    if (!error) {
+      onDeleted(thoughtId)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Segmented Switcher */}
+      <div className="grid grid-cols-2 p-1 rounded-xl bg-zinc-950 border border-zinc-800/80 font-mono text-xs">
+        <button
+          type="button"
+          onClick={() => setSubTab('mine')}
+          className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${
+            subTab === 'mine'
+              ? 'bg-zinc-800 text-white font-medium'
+              : 'text-zinc-500 hover:text-zinc-300'
+          }`}
+        >
+          <Lock className="w-3.5 h-3.5" />
+          My Vault ({vaultThoughts.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('survivors')}
+          className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${
+            subTab === 'survivors'
+              ? 'bg-zinc-800 text-white font-medium'
+              : 'text-zinc-500 hover:text-zinc-300'
+          }`}
+        >
+          <Trophy className="w-3.5 h-3.5" />
+          Survivors ({survivors.length})
+        </button>
+      </div>
+
+      {subTab === 'mine' ? (
+        !isSignedIn ? (
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-7 text-center space-y-3">
+            <Lock className="w-5 h-5 mx-auto text-zinc-500" />
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-zinc-100">Your Private Vault</p>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Everything vanishes publicly after 24 hours, but your own thoughts stay
+                archived here privately.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="px-4 py-2 rounded-full bg-white text-black font-mono text-xs font-semibold hover:bg-zinc-200 cursor-pointer"
+            >
+              Sign in with Google
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* Quiet Private Stats */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="rounded-xl bg-zinc-950 border border-zinc-800/80 p-3">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                  Thoughts Keyed
+                </p>
+                <p className="font-mono text-lg font-semibold text-zinc-100 mt-0.5">
+                  {stats.count}
+                </p>
+              </div>
+              <div className="rounded-xl bg-zinc-950 border border-zinc-800/80 p-3">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                  Private Echoes
+                </p>
+                <p className="font-mono text-lg font-semibold text-zinc-100 mt-0.5">
+                  {stats.totalEchoes}
+                </p>
+              </div>
+            </div>
+
+            {vaultThoughts.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-zinc-800 p-8 text-center space-y-1.5">
+                <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
+                  Vault is empty
+                </p>
+                <p className="text-xs text-zinc-400">
+                  Every thought you post automatically saves here—even after the board wipes.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {vaultThoughts.map((t) => {
+                  const styles =
+                    SURFACE_STYLES[t.surface as SurfaceId] ?? SURFACE_STYLES.obsidian
+                  const fontClass = FONT_CLASS[t.font as FontId] ?? FONT_CLASS.clean
+
+                  return (
+                    <article
+                      key={t.id}
+                      className={`rounded-2xl border p-4 space-y-3 ${styles.card}`}
+                    >
+                      <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
+                        <span className={`px-2 py-0.5 rounded-full border ${styles.badge}`}>
+                          Cycle #{String(t.cycle_number).padStart(3, '0')} ·{' '}
+                          {formatDate(t.created_at)}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full border ${
+                            t.is_live
+                              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                              : styles.badge
+                          }`}
+                        >
+                          {t.is_live ? 'live' : 'wiped'}
+                        </span>
+                      </div>
+
+                      <p className={`whitespace-pre-wrap break-words ${fontClass}`}>
+                        {t.content}
+                      </p>
+
+                      <div
+                        className={`pt-2.5 border-t flex items-center justify-between font-mono text-xs ${styles.divider} ${styles.muted}`}
+                      >
+                        <div className="flex items-center gap-3.5">
+                          <span className="flex items-center gap-1">
+                            <Heart className="w-3.5 h-3.5" />
+                            {t.echo_count}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            {t.reply_count}
+                          </span>
+                        </div>
+
+                        {confirmId === t.id ? (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmId(null)}
+                              className="text-[11px] underline cursor-pointer"
+                            >
+                              cancel
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingId === t.id}
+                              onClick={() => handleDelete(t.id)}
+                              className="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                            >
+                              {deletingId === t.id ? 'deleting...' : 'confirm delete'}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmId(t.id)}
+                            className="flex items-center gap-1 text-[11px] hover:text-rose-500 transition cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            delete
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )
+      ) : survivors.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-zinc-800 p-8 text-center space-y-2">
+          <Trophy className="w-5 h-5 mx-auto text-amber-400/70" />
+          <p className="font-mono text-xs uppercase tracking-widest text-zinc-400">
+            No survivors yet
+          </p>
+          <p className="text-xs text-zinc-500 leading-relaxed">
+            When Cycle #001 wipes at 00:00 UTC, the highest-echoed thought will be
+            immortalized here forever.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {survivors.map((s) => {
+            const styles =
+              SURFACE_STYLES[s.surface as SurfaceId] ?? SURFACE_STYLES.obsidian
+            const fontClass = FONT_CLASS[s.font as FontId] ?? FONT_CLASS.clean
+
+            return (
+              <article
+                key={s.id}
+                className={`rounded-2xl border p-4 space-y-3 ring-1 ring-amber-400/30 ${styles.card}`}
+              >
+                <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
+                  <span className={`px-2 py-0.5 rounded-full border ${styles.badge}`}>
+                    ★ Cycle #{String(s.cycle_number).padStart(3, '0')} Survivor
+                  </span>
+                  <span className={styles.muted}>{formatDate(s.archived_at)}</span>
+                </div>
+
+                <p className={`font-mono text-[11px] leading-snug ${styles.muted}`}>
+                  Prompt: &ldquo;{s.prompt}&rdquo;
+                </p>
+
+                <p className={`whitespace-pre-wrap break-words ${fontClass}`}>
+                  {s.content}
+                </p>
+
+                <div
+                  className={`pt-2.5 border-t flex items-center justify-between font-mono text-xs ${styles.divider} ${styles.muted}`}
+                >
+                  <span className="flex items-center gap-1.5 text-amber-500 font-medium">
+                    <Heart className="w-3.5 h-3.5 fill-current" />
+                    {s.echo_count} echoes
+                  </span>
+                  <span>immortalized</span>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
