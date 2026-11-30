@@ -4,6 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Flame, Lock, Plus, Radio, LogOut, Clock, TrendingUp } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import {
+  FEED_FILTERS,
+  FREQUENCY_MAP,
+  MAX_THOUGHTS_PER_CYCLE,
+  type FeedFilter,
+  type FrequencyId,
+} from '@/lib/frequencies'
 import type { Cycle, PublicThought, Survivor, VaultThought } from '@/lib/types'
 import SignInModal from './SignInModal'
 import ComposerDrawer from './ComposerDrawer'
@@ -30,18 +37,25 @@ export default function KytShell({
   initialThoughts,
   initialVault,
   initialSurvivors,
+  initialRemainingInCycle,
   isSignedIn,
 }: {
   initialCycle: Cycle | null
   initialThoughts: PublicThought[]
   initialVault: VaultThought[]
   initialSurvivors: Survivor[]
+  initialRemainingInCycle: number | null
   isSignedIn: boolean
 }) {
   const router = useRouter()
   const [thoughts, setThoughts] = useState<PublicThought[]>(initialThoughts)
   const [vaultThoughts, setVaultThoughts] = useState<VaultThought[]>(initialVault)
+  const [remainingInCycle, setRemainingInCycle] = useState<number | null>(
+    initialRemainingInCycle
+  )
   const [activeTab, setActiveTab] = useState<'feed' | 'vault'>('feed')
+  const [activeFilter, setActiveFilter] = useState<FeedFilter>('all')
+  const [composerFrequency, setComposerFrequency] = useState<FrequencyId>('daily-prompt')
   const [sortBy, setSortBy] = useState<'fresh' | 'top'>('fresh')
   const [showAuth, setShowAuth] = useState(false)
   const [showComposer, setShowComposer] = useState(false)
@@ -57,6 +71,10 @@ export default function KytShell({
   useEffect(() => {
     setVaultThoughts(initialVault)
   }, [initialVault])
+
+  useEffect(() => {
+    setRemainingInCycle(initialRemainingInCycle)
+  }, [initialRemainingInCycle])
 
   useEffect(() => {
     wipeRefreshed.current = false
@@ -83,8 +101,13 @@ export default function KytShell({
     return top && top.echo_count > 0 ? top.id : null
   }, [thoughts])
 
-  const sortedThoughts = useMemo(() => {
-    const list = [...thoughts]
+  const visibleThoughts = useMemo(() => {
+    const filtered =
+      activeFilter === 'all'
+        ? thoughts
+        : thoughts.filter((t) => t.frequency === activeFilter)
+
+    const list = [...filtered]
     if (sortBy === 'top') {
       return list.sort(
         (a, b) =>
@@ -95,7 +118,7 @@ export default function KytShell({
     return list.sort(
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     )
-  }, [thoughts, sortBy])
+  }, [thoughts, activeFilter, sortBy])
 
   function requireAuth(action: () => void) {
     if (!isSignedIn) {
@@ -105,13 +128,22 @@ export default function KytShell({
     action()
   }
 
+  function openComposer(freq?: FrequencyId) {
+    const targetFreq: FrequencyId =
+      freq ?? (activeFilter === 'all' ? 'daily-prompt' : activeFilter)
+    requireAuth(() => {
+      setComposerFrequency(targetFreq)
+      setShowComposer(true)
+    })
+  }
+
   async function handleSignOut() {
     const supabase = createClient()
     await supabase.auth.signOut()
     router.refresh()
   }
 
-  function handleThoughtCreated(newThought: PublicThought) {
+  function handleThoughtCreated(newThought: PublicThought, nextRemaining?: number) {
     setThoughts((prev) => [newThought, ...prev])
     setVaultThoughts((prev) => [
       {
@@ -119,6 +151,7 @@ export default function KytShell({
         content: newThought.content,
         surface: newThought.surface,
         font: newThought.font,
+        frequency: newThought.frequency,
         echo_count: newThought.echo_count,
         reply_count: newThought.reply_count,
         is_live: true,
@@ -128,6 +161,11 @@ export default function KytShell({
       },
       ...prev,
     ])
+    if (typeof nextRemaining === 'number') {
+      setRemainingInCycle(nextRemaining)
+    } else if (remainingInCycle !== null) {
+      setRemainingInCycle(Math.max(0, remainingInCycle - 1))
+    }
   }
 
   function handleEchoChange(thoughtId: string, echoed: boolean, echoCount: number) {
@@ -146,8 +184,14 @@ export default function KytShell({
   }
 
   function handleVaultDelete(deletedId: string) {
+    const target = vaultThoughts.find((item) => item.id === deletedId)
     setVaultThoughts((prev) => prev.filter((item) => item.id !== deletedId))
     setThoughts((prev) => prev.filter((item) => item.id !== deletedId))
+    if (target?.is_live && remainingInCycle !== null) {
+      setRemainingInCycle((prev) =>
+        prev === null ? null : Math.min(MAX_THOUGHTS_PER_CYCLE, prev + 1)
+      )
+    }
   }
 
   return (
@@ -187,45 +231,83 @@ export default function KytShell({
 
       <main className="flex-1 px-4 pt-4 pb-24 space-y-4">
         {activeTab === 'feed' && (
-          <section className="rounded-2xl bg-zinc-950 border border-zinc-800/80 p-4 space-y-2">
-            <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500 uppercase tracking-wider">
-              <span>
-                Cycle #{String(initialCycle?.cycle_number ?? 1).padStart(3, '0')}
-              </span>
-              <span className="flex items-center gap-1 text-emerald-400">
-                <Radio className="w-3 h-3" /> live
-              </span>
+          <>
+            <section className="rounded-2xl bg-zinc-950 border border-zinc-800/80 p-4 space-y-2.5">
+              <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500 uppercase tracking-wider">
+                <span>
+                  Cycle #{String(initialCycle?.cycle_number ?? 1).padStart(3, '0')}
+                </span>
+                <span className="flex items-center gap-1 text-emerald-400">
+                  <Radio className="w-3 h-3" /> live
+                </span>
+              </div>
+              <p className="text-base font-medium leading-snug text-zinc-100">
+                {initialCycle?.prompt ?? 'Say the thing you almost texted today.'}
+              </p>
+              <div className="pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => openComposer('daily-prompt')}
+                  className="font-mono text-[11px] text-zinc-400 hover:text-white transition cursor-pointer"
+                >
+                  answer #daily-prompt {'->'}
+                </button>
+              </div>
+            </section>
+
+            {/* Frequency filter bar */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {FEED_FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setActiveFilter(f.id)}
+                  className={`shrink-0 px-3 py-1.5 rounded-full font-mono text-xs border transition cursor-pointer ${
+                    activeFilter === f.id
+                      ? 'bg-zinc-100 text-black border-zinc-100 font-medium'
+                      : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-700'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
-            <p className="text-base font-medium leading-snug text-zinc-100">
-              {initialCycle?.prompt ?? 'Say the thing you almost texted today.'}
-            </p>
-          </section>
+          </>
         )}
 
         {activeTab === 'feed' ? (
-          thoughts.length === 0 ? (
+          visibleThoughts.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-zinc-800 p-8 text-center space-y-3">
               <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
-                Board is fresh
+                {activeFilter === 'all'
+                  ? 'Board is fresh'
+                  : `Nothing in ${FREQUENCY_MAP[activeFilter].label} yet`}
               </p>
               <p className="text-sm text-zinc-400">
-                Be the first to drop a thought in Cycle #
-                {String(initialCycle?.cycle_number ?? 1).padStart(3, '0')}.
+                {activeFilter === 'all'
+                  ? `Be the first to drop a thought in Cycle #${String(
+                      initialCycle?.cycle_number ?? 1
+                    ).padStart(3, '0')}.`
+                  : 'Start this frequency before the board wipes at 00:00 UTC.'}
               </p>
               <button
-                onClick={() => requireAuth(() => setShowComposer(true))}
+                onClick={() => openComposer()}
                 className="inline-flex items-center gap-1.5 text-xs font-mono px-4 py-2 rounded-full bg-zinc-100 text-black font-medium cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Key your first thought
+                {activeFilter === 'all'
+                  ? 'Key your first thought'
+                  : `Post in ${FREQUENCY_MAP[activeFilter].label}`}
               </button>
             </div>
           ) : (
             <div className="space-y-3">
-              {/* Fresh / Top Sort Bar */}
+              {/* Count + Fresh / Top Sort Bar */}
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[11px] text-zinc-500 uppercase tracking-wider">
-                  {thoughts.length} {thoughts.length === 1 ? 'thought' : 'thoughts'}
+                  {visibleThoughts.length}{' '}
+                  {visibleThoughts.length === 1 ? 'thought' : 'thoughts'}
+                  {activeFilter !== 'all' ? ` in ${FREQUENCY_MAP[activeFilter].label}` : ''}
                 </span>
                 <div className="inline-flex p-0.5 rounded-lg bg-zinc-950 border border-zinc-800/80 font-mono text-[11px]">
                   <button
@@ -255,7 +337,7 @@ export default function KytShell({
                 </div>
               </div>
 
-              {sortedThoughts.map((t) => (
+              {visibleThoughts.map((t) => (
                 <ThoughtCard
                   key={t.id}
                   thought={t}
@@ -295,7 +377,7 @@ export default function KytShell({
         </button>
 
         <button
-          onClick={() => requireAuth(() => setShowComposer(true))}
+          onClick={() => openComposer()}
           className="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white text-black font-mono text-xs font-semibold hover:bg-zinc-200 transition cursor-pointer"
         >
           <Plus className="w-4 h-4" />
@@ -320,8 +402,11 @@ export default function KytShell({
 
       <ComposerDrawer
         open={showComposer}
+        defaultFrequency={composerFrequency}
+        remainingInCycle={remainingInCycle}
         onClose={() => setShowComposer(false)}
         onCreated={handleThoughtCreated}
+        onRemainingChange={setRemainingInCycle}
       />
 
       <ReplyDrawer

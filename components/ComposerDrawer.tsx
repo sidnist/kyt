@@ -10,20 +10,34 @@ import {
   SURFACE_STYLES,
   type FontId,
 } from '@/lib/surfaces'
+import {
+  FREQUENCIES,
+  FREQUENCY_MAP,
+  LOW_ALLOWANCE_THRESHOLD,
+  MAX_THOUGHTS_PER_CYCLE,
+  type FrequencyId,
+} from '@/lib/frequencies'
 import type { PublicThought } from '@/lib/types'
 
 const SOUND_STORAGE_KEY = 'kyt_sound_on'
 
 export default function ComposerDrawer({
   open,
+  defaultFrequency,
+  remainingInCycle,
   onClose,
   onCreated,
+  onRemainingChange,
 }: {
   open: boolean
+  defaultFrequency: FrequencyId
+  remainingInCycle: number | null
   onClose: () => void
-  onCreated: (thought: PublicThought) => void
+  onCreated: (thought: PublicThought, remaining?: number) => void
+  onRemainingChange: (remaining: number) => void
 }) {
   const [content, setContent] = useState('')
+  const [frequency, setFrequency] = useState<FrequencyId>(defaultFrequency)
   const [surfaceIdx, setSurfaceIdx] = useState(0)
   const [font, setFont] = useState<FontId>('clean')
   const [soundOn, setSoundOn] = useState(true)
@@ -43,13 +57,19 @@ export default function ComposerDrawer({
 
   useEffect(() => {
     if (open) {
+      setFrequency(defaultFrequency)
       setError(null)
       setNotice(null)
     }
-  }, [open])
+  }, [open, defaultFrequency])
 
   const surface = COMPOSER_SURFACES[surfaceIdx].id
   const styles = SURFACE_STYLES[surface]
+  const freqConfig = FREQUENCY_MAP[frequency] ?? FREQUENCY_MAP['daily-prompt']
+
+  const showQuietLimit =
+    remainingInCycle !== null && remainingInCycle <= LOW_ALLOWANCE_THRESHOLD
+  const isAtCycleLimit = remainingInCycle !== null && remainingInCycle <= 0
 
   function toggleSound() {
     setSoundOn((prev) => {
@@ -91,7 +111,7 @@ export default function ComposerDrawer({
   }
 
   async function handleSubmit() {
-    if (!content.trim() || submitting) return
+    if (!content.trim() || submitting || isAtCycleLimit) return
     setSubmitting(true)
     setError(null)
     setNotice(null)
@@ -100,9 +120,13 @@ export default function ComposerDrawer({
       const res = await fetch('/api/thoughts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content, surface, font }),
+        body: JSON.stringify({ content, surface, font, frequency }),
       })
       const data = await res.json()
+
+      if (typeof data.remainingInCycle === 'number') {
+        onRemainingChange(data.remainingInCycle)
+      }
 
       if (res.status === 202 || data.quarantined) {
         setContent('')
@@ -115,7 +139,7 @@ export default function ComposerDrawer({
         return
       }
 
-      onCreated(data.thought)
+      onCreated(data.thought, data.remainingInCycle)
       setContent('')
       setSurfaceIdx(0)
       setFont('clean')
@@ -161,14 +185,46 @@ export default function ComposerDrawer({
                 </button>
               </div>
 
-              <button
-                type="button"
-                onClick={onClose}
-                className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
-                aria-label="Close composer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                {showQuietLimit && (
+                  <span
+                    className={`font-mono text-[11px] ${
+                      remainingInCycle <= 1 ? 'text-amber-400' : 'text-zinc-400'
+                    }`}
+                  >
+                    {remainingInCycle} left until wipe
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
+                  aria-label="Close composer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Frequency picker */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {FREQUENCIES.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    playClick(580)
+                    setFrequency(f.id)
+                  }}
+                  className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-mono border transition cursor-pointer ${
+                    frequency === f.id
+                      ? 'bg-zinc-100 text-black border-zinc-100 font-medium'
+                      : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-700'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
 
             {/* Live swipeable card preview */}
@@ -186,14 +242,15 @@ export default function ComposerDrawer({
             >
               <textarea
                 value={content}
+                disabled={isAtCycleLimit}
                 onChange={(e) => {
                   setContent(e.target.value.slice(0, 280))
                   playClick(760)
                 }}
-                placeholder="Key it anonymously before the board wipes..."
+                placeholder={freqConfig.placeholder}
                 rows={4}
                 autoFocus
-                className={`w-full bg-transparent resize-none outline-none ${FONT_CLASS[font]} ${styles.placeholder}`}
+                className={`w-full bg-transparent resize-none outline-none disabled:opacity-50 ${FONT_CLASS[font]} ${styles.placeholder}`}
               />
 
               <div
@@ -251,13 +308,19 @@ export default function ComposerDrawer({
               <button
                 type="button"
                 onClick={handleSubmit}
-                disabled={!content.trim() || submitting}
+                disabled={!content.trim() || submitting || isAtCycleLimit}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-black font-mono text-xs font-semibold hover:bg-zinc-200 disabled:opacity-40 transition cursor-pointer"
               >
                 {submitting ? 'checking...' : 'post'}
                 <ArrowUp className="w-3.5 h-3.5" />
               </button>
             </div>
+
+            {isAtCycleLimit && !error && (
+              <p className="text-xs font-mono text-amber-300 bg-amber-950/40 border border-amber-800/60 rounded-xl px-3 py-2">
+                You reached all {MAX_THOUGHTS_PER_CYCLE} thoughts for this cycle. Fresh slate at 00:00 UTC.
+              </p>
+            )}
 
             {error && (
               <p className="text-xs font-mono text-rose-400 bg-rose-950/40 border border-rose-900/60 rounded-xl px-3 py-2">

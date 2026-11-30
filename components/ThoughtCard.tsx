@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/surfaces'
+import { FREQUENCY_MAP, type FrequencyId } from '@/lib/frequencies'
 import type { PublicThought } from '@/lib/types'
 
 function timeAgo(iso: string) {
@@ -48,6 +49,8 @@ export default function ThoughtCard({
 
   const styles = SURFACE_STYLES[thought.surface as SurfaceId] ?? SURFACE_STYLES.obsidian
   const fontClass = FONT_CLASS[thought.font as FontId] ?? FONT_CLASS.clean
+  const freqLabel =
+    FREQUENCY_MAP[thought.frequency as FrequencyId]?.label ?? '#daily-prompt'
 
   function handleEcho() {
     if (echoPending) return
@@ -119,25 +122,26 @@ export default function ThoughtCard({
         thought.echo_count >= 50 ? 'ring-1 ring-amber-400/40' : ''
       }`}
     >
-      {/* Optional Leader / Mine micro-badges */}
-      {(isLeader || thought.is_mine || reported) && (
-        <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider">
-          {isLeader && (
-            <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${styles.badge}`}
-            >
-              <Trophy className="w-2.5 h-2.5" />
-              leading survivor
-            </span>
-          )}
-          {thought.is_mine && (
-            <span className={`px-2 py-0.5 rounded-full border ${styles.badge}`}>
-              yours · in vault
-            </span>
-          )}
-          {reported && <span className="text-rose-500">reported</span>}
-        </div>
-      )}
+      {/* Top badges: frequency + leader / yours */}
+      <div className="flex items-center flex-wrap gap-1.5 font-mono text-[10px] tracking-wider">
+        <span className={`px-2 py-0.5 rounded-full border ${styles.badge}`}>
+          {freqLabel}
+        </span>
+        {isLeader && (
+          <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border uppercase ${styles.badge}`}
+          >
+            <Trophy className="w-2.5 h-2.5" />
+            leading survivor
+          </span>
+        )}
+        {thought.is_mine && (
+          <span className={`px-2 py-0.5 rounded-full border uppercase ${styles.badge}`}>
+            yours · in vault
+          </span>
+        )}
+        {reported && <span className="text-rose-500 uppercase">reported</span>}
+      </div>
 
       <p className={`whitespace-pre-wrap break-words ${fontClass}`}>{thought.content}</p>
 

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { Heart, Lock, MessageCircle, Trash2, Trophy } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/surfaces'
+import { FREQUENCY_MAP, type FrequencyId } from '@/lib/frequencies'
 import type { Survivor, VaultThought } from '@/lib/types'
 
 function formatDate(iso: string) {
@@ -135,19 +136,26 @@ export default function VaultView({
                   const styles =
                     SURFACE_STYLES[t.surface as SurfaceId] ?? SURFACE_STYLES.obsidian
                   const fontClass = FONT_CLASS[t.font as FontId] ?? FONT_CLASS.clean
+                  const freqLabel =
+                    FREQUENCY_MAP[t.frequency as FrequencyId]?.label ?? '#daily-prompt'
 
                   return (
                     <article
                       key={t.id}
                       className={`rounded-2xl border p-4 space-y-3 ${styles.card}`}
                     >
-                      <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
-                        <span className={`px-2 py-0.5 rounded-full border ${styles.badge}`}>
-                          Cycle #{String(t.cycle_number).padStart(3, '0')} ·{' '}
-                          {formatDate(t.created_at)}
-                        </span>
+                      <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-wider">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className={`px-2 py-0.5 rounded-full border uppercase ${styles.badge}`}>
+                            Cycle #{String(t.cycle_number).padStart(3, '0')} ·{' '}
+                            {formatDate(t.created_at)}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-full border ${styles.badge}`}>
+                            {freqLabel}
+                          </span>
+                        </div>
                         <span
-                          className={`px-2 py-0.5 rounded-full border ${
+                          className={`shrink-0 px-2 py-0.5 rounded-full border uppercase ${
                             t.is_live
                               ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                               : styles.badge
@@ -218,7 +226,7 @@ export default function VaultView({
             No survivors yet
           </p>
           <p className="text-xs text-zinc-500 leading-relaxed">
-            When Cycle #001 wipes at 00:00 UTC, the highest-echoed thought will be
+            When the current cycle wipes at 00:00 UTC, the highest-echoed thought will be
             immortalized here forever.
           </p>
         </div>
@@ -228,21 +236,31 @@ export default function VaultView({
             const styles =
               SURFACE_STYLES[s.surface as SurfaceId] ?? SURFACE_STYLES.obsidian
             const fontClass = FONT_CLASS[s.font as FontId] ?? FONT_CLASS.clean
+            const freqLabel =
+              FREQUENCY_MAP[s.frequency as FrequencyId]?.label ?? '#daily-prompt'
 
             return (
               <article
                 key={s.id}
                 className={`rounded-2xl border p-4 space-y-3 ring-1 ring-amber-400/30 ${styles.card}`}
               >
-                <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
-                  <span className={`px-2 py-0.5 rounded-full border ${styles.badge}`}>
-                    ★ Cycle #{String(s.cycle_number).padStart(3, '0')} Survivor
-                  </span>
+                <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-wider">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border uppercase ${styles.badge}`}
+                    >
+                      <Trophy className="w-2.5 h-2.5" />
+                      Cycle #{String(s.cycle_number).padStart(3, '0')} Survivor
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full border ${styles.badge}`}>
+                      {freqLabel}
+                    </span>
+                  </div>
                   <span className={styles.muted}>{formatDate(s.archived_at)}</span>
                 </div>
 
                 <p className={`font-mono text-[11px] leading-snug ${styles.muted}`}>
-                  Prompt: &ldquo;{s.prompt}&rdquo;
+                  Prompt: “{s.prompt}”
                 </p>
 
                 <p className={`whitespace-pre-wrap break-words ${fontClass}`}>
