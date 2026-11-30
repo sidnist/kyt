@@ -37,6 +37,15 @@ export default function ActivityDrawer({
       .catch(() => {})
   }, [open, hasUnread, onMarkedRead])
 
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
+
   return (
     <AnimatePresence>
       {open && (
@@ -44,16 +53,16 @@ export default function ActivityDrawer({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end justify-center"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end md:items-center justify-center md:p-6"
           onClick={onClose}
         >
           <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
+            initial={{ y: 40, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 40, opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[430px] max-h-[80dvh] bg-[#0E0E11] border-t border-zinc-800 rounded-t-3xl flex flex-col"
+            className="w-full max-w-[430px] md:max-w-lg max-h-[80dvh] bg-[#0E0E11] border-t md:border border-zinc-800 rounded-t-3xl md:rounded-3xl flex flex-col shadow-2xl overflow-hidden"
           >
             <div className="px-5 py-4 border-b border-zinc-900 flex items-center justify-between">
               <div className="flex items-center gap-2">

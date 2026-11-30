@@ -31,7 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${jakarta.variable} ${jetbrains.variable} ${instrument.variable} ${oswald.variable}`}
     >
       <body className="min-h-dvh bg-[#050507] font-sans text-zinc-100 flex justify-center">
-        <div className="w-full max-w-[430px] min-h-dvh bg-[#09090B] border-x border-zinc-900 relative flex flex-col">
+        <div className="min-h-dvh w-full flex flex-col">
           {children}
         </div>
       </body>

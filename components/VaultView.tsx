@@ -51,9 +51,9 @@ export default function VaultView({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Segmented Switcher */}
-      <div className="grid grid-cols-2 p-1 rounded-xl bg-zinc-950 border border-zinc-800/80 font-mono text-xs">
+      <div className="grid grid-cols-2 max-w-md p-1 rounded-xl bg-zinc-950 border border-zinc-800/80 font-mono text-xs">
         <button
           type="button"
           onClick={() => setSubTab('mine')}
@@ -82,7 +82,7 @@ export default function VaultView({
 
       {subTab === 'mine' ? (
         !isSignedIn ? (
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-7 text-center space-y-3">
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-7 text-center space-y-3 max-w-md">
             <Lock className="w-5 h-5 mx-auto text-zinc-500" />
             <div className="space-y-1">
               <p className="text-sm font-medium text-zinc-100">Your Private Vault</p>
@@ -102,7 +102,7 @@ export default function VaultView({
         ) : (
           <>
             {/* Quiet Private Stats */}
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 max-w-md gap-2.5">
               <div className="rounded-xl bg-zinc-950 border border-zinc-800/80 p-3">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                   Thoughts Keyed
@@ -131,7 +131,7 @@ export default function VaultView({
                 </p>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
                 {vaultThoughts.map((t) => {
                   const styles =
                     SURFACE_STYLES[t.surface as SurfaceId] ?? SURFACE_STYLES.obsidian
@@ -231,7 +231,7 @@ export default function VaultView({
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
           {survivors.map((s) => {
             const styles =
               SURFACE_STYLES[s.surface as SurfaceId] ?? SURFACE_STYLES.obsidian

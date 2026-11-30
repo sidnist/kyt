@@ -75,6 +75,15 @@ export default function ComposerDrawer({
     }
   }, [open, defaultFrequency, defaultSurface, defaultFont, surfaces])
 
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
+
   const safeIdx = surfaceIdx >= 0 && surfaceIdx < surfaces.length ? surfaceIdx : 0
   const currentSurface = surfaces[safeIdx]
   const surface = currentSurface.id
@@ -162,16 +171,16 @@ export default function ComposerDrawer({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end justify-center"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end md:items-center justify-center md:p-6"
           onClick={onClose}
         >
           <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
+            initial={{ y: 40, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 40, opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[430px] bg-[#0E0E11] border-t border-zinc-800 rounded-t-3xl p-5 space-y-4"
+            className="w-full max-w-[430px] md:max-w-lg bg-[#0E0E11] border-t md:border border-zinc-800 rounded-t-3xl md:rounded-3xl p-5 space-y-4 shadow-2xl"
           >
             {/* Header */}
             <div className="flex items-center justify-between">
@@ -251,6 +260,12 @@ export default function ComposerDrawer({
                   setContent(e.target.value.slice(0, 280))
                   playClick(760)
                 }}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                    e.preventDefault()
+                    handleSubmit()
+                  }
+                }}
                 placeholder={freqConfig.placeholder}
                 rows={4}
                 autoFocus
@@ -260,7 +275,11 @@ export default function ComposerDrawer({
               <div
                 className={`pt-3 mt-2 border-t flex items-center justify-between font-mono text-[11px] ${styles.divider} ${styles.muted}`}
               >
-                <span>swipe card · {currentSurface.label.toLowerCase()}</span>
+                <span>
+                  <span className="md:hidden">swipe card · </span>
+                  {currentSurface.label.toLowerCase()}
+                  <span className="hidden md:inline"> · ctrl+enter to post</span>
+                </span>
                 <span>{280 - content.length}</span>
               </div>
             </div>

@@ -49,7 +49,7 @@ export default async function SharedThoughtPage({
 
   if (!thought) {
     return (
-      <main className="flex-1 px-5 py-12 flex flex-col justify-between">
+      <main className="flex-1 w-full max-w-md mx-auto px-5 py-12 flex flex-col justify-between">
         <div className="font-mono font-bold tracking-tighter text-lg">kyt</div>
 
         <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950 p-8 text-center space-y-4">
@@ -80,7 +80,7 @@ export default async function SharedThoughtPage({
   const fontClass = FONT_CLASS[thought.font as FontId] ?? FONT_CLASS.clean
 
   return (
-    <main className="flex-1 px-5 py-8 flex flex-col justify-between">
+    <main className="flex-1 w-full max-w-md mx-auto px-5 py-8 flex flex-col justify-between">
       <div className="flex items-center justify-between">
         <Link href="/" className="font-mono font-bold tracking-tighter text-lg">
           kyt
