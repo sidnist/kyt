@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { logModerationEvent, moderateText } from '@/lib/moderation'
-import { COMPOSER_SURFACES, FONTS } from '@/lib/surfaces'
+import { COMPOSER_SURFACES, FONTS, type SurfaceId } from '@/lib/surfaces'
+import { getUserUnlockStatus } from '@/lib/unlocks-server'
 import {
   FREQUENCIES,
   MAX_THOUGHTS_PER_CYCLE,
@@ -11,7 +12,7 @@ import {
   type FrequencyId,
 } from '@/lib/frequencies'
 
-const ALLOWED_SURFACES = new Set<string>(COMPOSER_SURFACES.map((s) => s.id))
+const BASE_SURFACES = new Set<string>(COMPOSER_SURFACES.map((s) => s.id))
 const ALLOWED_FONTS = new Set<string>(FONTS.map((f) => f.id))
 const ALLOWED_FREQUENCIES = new Set<string>(FREQUENCIES.map((f) => f.id))
 
@@ -27,7 +28,15 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => null)
   const content = typeof body?.content === 'string' ? body.content.trim() : ''
-  const surface = ALLOWED_SURFACES.has(body?.surface) ? body.surface : 'obsidian'
+
+  let surface: SurfaceId = BASE_SURFACES.has(body?.surface) ? body.surface : 'obsidian'
+  if (body?.surface === 'newsprint') {
+    const { newsprintUnlocked } = await getUserUnlockStatus(user.id)
+    if (newsprintUnlocked) {
+      surface = 'newsprint'
+    }
+  }
+
   const font = ALLOWED_FONTS.has(body?.font) ? body.font : 'clean'
   const frequency: FrequencyId = ALLOWED_FREQUENCIES.has(body?.frequency)
     ? body.frequency

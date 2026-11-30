@@ -1,8 +1,17 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Flame, Lock, Plus, Radio, LogOut, Clock, TrendingUp } from 'lucide-react'
+import {
+  Bell,
+  Clock,
+  Flame,
+  Lock,
+  Plus,
+  Radio,
+  Settings,
+  TrendingUp,
+} from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import {
   FEED_FILTERS,
@@ -11,13 +20,22 @@ import {
   type FeedFilter,
   type FrequencyId,
 } from '@/lib/frequencies'
-import type { Cycle, PublicThought, Survivor, VaultThought } from '@/lib/types'
+import type {
+  ActivityItem,
+  Cycle,
+  PublicThought,
+  Survivor,
+  UserSettings,
+  VaultThought,
+} from '@/lib/types'
 import SignInModal from './SignInModal'
 import ComposerDrawer from './ComposerDrawer'
 import ThoughtCard from './ThoughtCard'
 import ReplyDrawer from './ReplyDrawer'
 import VaultView from './VaultView'
 import ShareModal from './ShareModal'
+import ActivityDrawer from './ActivityDrawer'
+import SettingsDrawer from './SettingsDrawer'
 
 function getRemainingMs(endsAt?: string) {
   if (!endsAt) return null
@@ -38,6 +56,11 @@ export default function KytShell({
   initialVault,
   initialSurvivors,
   initialRemainingInCycle,
+  initialSettings,
+  initialActivity,
+  newsprintUnlocked,
+  isFoundingCohort,
+  userEmail,
   isSignedIn,
 }: {
   initialCycle: Cycle | null
@@ -45,6 +68,11 @@ export default function KytShell({
   initialVault: VaultThought[]
   initialSurvivors: Survivor[]
   initialRemainingInCycle: number | null
+  initialSettings: UserSettings
+  initialActivity: ActivityItem[]
+  newsprintUnlocked: boolean
+  isFoundingCohort: boolean
+  userEmail: string | null
   isSignedIn: boolean
 }) {
   const router = useRouter()
@@ -53,12 +81,16 @@ export default function KytShell({
   const [remainingInCycle, setRemainingInCycle] = useState<number | null>(
     initialRemainingInCycle
   )
+  const [settings, setSettings] = useState<UserSettings>(initialSettings)
+  const [activity, setActivity] = useState<ActivityItem[]>(initialActivity)
   const [activeTab, setActiveTab] = useState<'feed' | 'vault'>('feed')
   const [activeFilter, setActiveFilter] = useState<FeedFilter>('all')
   const [composerFrequency, setComposerFrequency] = useState<FrequencyId>('daily-prompt')
   const [sortBy, setSortBy] = useState<'fresh' | 'top'>('fresh')
   const [showAuth, setShowAuth] = useState(false)
   const [showComposer, setShowComposer] = useState(false)
+  const [showActivity, setShowActivity] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
   const [activeThread, setActiveThread] = useState<PublicThought | null>(null)
   const [shareThought, setShareThought] = useState<PublicThought | null>(null)
   const [remainingMs, setRemainingMs] = useState<number | null>(null)
@@ -77,6 +109,14 @@ export default function KytShell({
   }, [initialRemainingInCycle])
 
   useEffect(() => {
+    setSettings(initialSettings)
+  }, [initialSettings])
+
+  useEffect(() => {
+    setActivity(initialActivity)
+  }, [initialActivity])
+
+  useEffect(() => {
     wipeRefreshed.current = false
     const tick = () => {
       const ms = getRemainingMs(initialCycle?.ends_at)
@@ -92,6 +132,14 @@ export default function KytShell({
   }, [initialCycle?.ends_at, router])
 
   const isFinalHour = remainingMs !== null && remainingMs > 0 && remainingMs <= 3_600_000
+  const unreadCount = useMemo(
+    () => activity.filter((item) => !item.is_read).length,
+    [activity]
+  )
+  const survivorWinCount = useMemo(
+    () => activity.filter((item) => item.type === 'survivor').length,
+    [activity]
+  )
 
   const leaderId = useMemo(() => {
     const top = thoughts.reduce<PublicThought | null>(
@@ -137,7 +185,50 @@ export default function KytShell({
     })
   }
 
+  async function handleOpenActivity() {
+    setShowActivity(true)
+    try {
+      const res = await fetch('/api/notifications')
+      if (res.ok) {
+        const data = await res.json()
+        if (Array.isArray(data.notifications)) {
+          setActivity(data.notifications)
+        }
+      }
+    } catch {
+      // Keep existing activity list if offline
+    }
+  }
+
+  const handleMarkedRead = useCallback(() => {
+    setActivity((prev) => prev.map((item) => ({ ...item, is_read: true })))
+  }, [])
+
+  function handleSelectNotificationThought(thoughtId: string) {
+    const liveMatch = thoughts.find((t) => t.id === thoughtId)
+    setShowActivity(false)
+    if (liveMatch) {
+      setActiveTab('feed')
+      setActiveThread(liveMatch)
+    } else {
+      setActiveTab('vault')
+    }
+  }
+
+  function handleToggleSound() {
+    const next: UserSettings = { ...settings, sound_on: !settings.sound_on }
+    setSettings(next)
+    if (isSignedIn) {
+      fetch('/api/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next),
+      }).catch(() => {})
+    }
+  }
+
   async function handleSignOut() {
+    setShowSettings(false)
     const supabase = createClient()
     await supabase.auth.signOut()
     router.refresh()
@@ -212,13 +303,27 @@ export default function KytShell({
         </div>
 
         {isSignedIn ? (
-          <button
-            onClick={handleSignOut}
-            className="flex items-center gap-1.5 text-xs font-mono text-zinc-400 hover:text-zinc-100 cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            sign out
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleOpenActivity}
+              className="relative p-2 rounded-full bg-zinc-900/80 border border-zinc-800 text-zinc-400 hover:text-white transition cursor-pointer"
+              aria-label="Open activity"
+            >
+              <Bell className="w-3.5 h-3.5" />
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSettings(true)}
+              className="p-2 rounded-full bg-zinc-900/80 border border-zinc-800 text-zinc-400 hover:text-white transition cursor-pointer"
+              aria-label="Open settings"
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
+          </div>
         ) : (
           <button
             onClick={() => setShowAuth(true)}
@@ -403,8 +508,13 @@ export default function KytShell({
       <ComposerDrawer
         open={showComposer}
         defaultFrequency={composerFrequency}
+        defaultSurface={settings.default_surface}
+        defaultFont={settings.default_font}
+        newsprintUnlocked={newsprintUnlocked}
+        soundOn={settings.sound_on}
         remainingInCycle={remainingInCycle}
         onClose={() => setShowComposer(false)}
+        onToggleSound={handleToggleSound}
         onCreated={handleThoughtCreated}
         onRemainingChange={setRemainingInCycle}
       />
@@ -432,6 +542,31 @@ export default function KytShell({
         thought={shareThought}
         cycleNumber={initialCycle?.cycle_number ?? 1}
         onClose={() => setShareThought(null)}
+      />
+
+      <ActivityDrawer
+        open={showActivity}
+        items={activity}
+        onClose={() => setShowActivity(false)}
+        onMarkedRead={handleMarkedRead}
+        onSelectThought={handleSelectNotificationThought}
+      />
+
+      <SettingsDrawer
+        open={showSettings}
+        userEmail={userEmail}
+        settings={settings}
+        newsprintUnlocked={newsprintUnlocked}
+        isFoundingCohort={isFoundingCohort}
+        survivorWinCount={survivorWinCount}
+        onClose={() => setShowSettings(false)}
+        onSettingsChange={setSettings}
+        onSignOut={handleSignOut}
+        onUnblocked={() => router.refresh()}
+        onAccountDeleted={() => {
+          setShowSettings(false)
+          router.refresh()
+        }}
       />
     </>
   )

@@ -47,7 +47,6 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient()
 
-  // 5-second reply cooldown
   const cutoff = new Date(Date.now() - 5_000).toISOString()
   const { data: recent } = await admin
     .from('replies')
@@ -92,7 +91,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: mod.reason }, { status: 422 })
   }
 
-  // Deterministic per-thread alias: OP for creator, else reuse or assign #01, #02...
   let alias = 'OP'
   if (thought.author_id !== user.id) {
     const { data: existing } = await admin
@@ -168,6 +166,25 @@ export async function POST(request: Request) {
     .from('thoughts')
     .update({ reply_count: replyCount })
     .eq('id', thoughtId)
+
+  // Notify thought author if someone else replied (unless replier is shadowbanned)
+  if (thought.author_id !== user.id) {
+    const { data: flag } = await admin
+      .from('user_flags')
+      .select('is_shadowbanned')
+      .eq('user_id', user.id)
+      .maybeSingle()
+
+    if (!flag?.is_shadowbanned) {
+      await admin.from('notifications').insert({
+        user_id: thought.author_id,
+        type: 'reply',
+        thought_id: thoughtId,
+        title: `${alias} replied to your thought`,
+        body: content.slice(0, 120),
+      })
+    }
+  }
 
   return NextResponse.json(
     {

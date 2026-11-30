@@ -1,0 +1,435 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+  Award,
+  Ban,
+  Download,
+  LogOut,
+  Settings,
+  Trash2,
+  Trophy,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react'
+import { FONTS, type FontId, type SurfaceId } from '@/lib/surfaces'
+import { getAvailableSurfaces } from '@/lib/unlocks'
+import type { UserSettings } from '@/lib/types'
+
+type BlockedEntry = {
+  blocked_author_id: string
+  label: string
+  created_at: string
+}
+
+export default function SettingsDrawer({
+  open,
+  userEmail,
+  settings,
+  newsprintUnlocked,
+  isFoundingCohort,
+  survivorWinCount,
+  onClose,
+  onSettingsChange,
+  onSignOut,
+  onUnblocked,
+  onAccountDeleted,
+}: {
+  open: boolean
+  userEmail: string | null
+  settings: UserSettings
+  newsprintUnlocked: boolean
+  isFoundingCohort: boolean
+  survivorWinCount: number
+  onClose: () => void
+  onSettingsChange: (next: UserSettings) => void
+  onSignOut: () => void
+  onUnblocked: () => void
+  onAccountDeleted: () => void
+}) {
+  const surfaces = useMemo(
+    () => getAvailableSurfaces(newsprintUnlocked),
+    [newsprintUnlocked]
+  )
+
+  const [blocks, setBlocks] = useState<BlockedEntry[]>([])
+  const [loadingBlocks, setLoadingBlocks] = useState(false)
+  const [savingPreset, setSavingPreset] = useState(false)
+  const [showDeleteBox, setShowDeleteBox] = useState(false)
+  const [deleteInput, setDeleteInput] = useState('')
+  const [deletingAccount, setDeletingAccount] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) {
+      setShowDeleteBox(false)
+      setDeleteInput('')
+      setError(null)
+      return
+    }
+
+    setLoadingBlocks(true)
+    fetch('/api/settings')
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data.blocks)) setBlocks(data.blocks)
+      })
+      .catch(() => {})
+      .finally(() => setLoadingBlocks(false))
+  }, [open])
+
+  async function updateSettings(patch: Partial<UserSettings>) {
+    const next: UserSettings = { ...settings, ...patch }
+    onSettingsChange(next)
+    setSavingPreset(true)
+    setError(null)
+
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(next),
+      })
+      if (!res.ok) {
+        setError('Could not save preferences.')
+      }
+    } catch {
+      setError('Network error saving preferences.')
+    } finally {
+      setSavingPreset(false)
+    }
+  }
+
+  async function handleUnblock(blockedAuthorId: string) {
+    const res = await fetch('/api/settings', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ blockedAuthorId }),
+    })
+    if (res.ok) {
+      setBlocks((prev) => prev.filter((b) => b.blocked_author_id !== blockedAuthorId))
+      onUnblocked()
+    }
+  }
+
+  async function handleClearAllBlocks() {
+    const res = await fetch('/api/settings', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clearAll: true }),
+    })
+    if (res.ok) {
+      setBlocks([])
+      onUnblocked()
+    }
+  }
+
+  async function handleDeleteAccount() {
+    if (deleteInput.trim() !== 'DELETE' || deletingAccount) return
+    setDeletingAccount(true)
+    setError(null)
+
+    try {
+      const res = await fetch('/api/account', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: 'DELETE' }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setError(data.error ?? 'Could not delete account.')
+        setDeletingAccount(false)
+        return
+      }
+      onAccountDeleted()
+    } catch {
+      setError('Network error.')
+      setDeletingAccount(false)
+    }
+  }
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end justify-center"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[430px] max-h-[85dvh] bg-[#0E0E11] border-t border-zinc-800 rounded-t-3xl flex flex-col"
+          >
+            {/* Header */}
+            <div className="px-5 py-4 border-b border-zinc-900 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Settings className="w-3.5 h-3.5 text-zinc-400" />
+                <span className="font-mono text-xs uppercase tracking-widest text-zinc-300">
+                  Settings
+                </span>
+                {savingPreset && (
+                  <span className="font-mono text-[10px] text-zinc-500">saving...</span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
+                aria-label="Close settings"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+              {/* Private Identity Strip */}
+              <section className="rounded-2xl bg-zinc-950 border border-zinc-800/80 p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                    Private Account (never shown publicly)
+                  </span>
+                </div>
+                <p className="font-mono text-xs text-zinc-200 truncate">
+                  {userEmail ?? 'Signed in with Google'}
+                </p>
+                {(isFoundingCohort || survivorWinCount > 0) && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {isFoundingCohort && (
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-200 border border-zinc-700">
+                        <Award className="w-3 h-3" />
+                        Founding Cohort
+                      </span>
+                    )}
+                    {survivorWinCount > 0 && (
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                        <Trophy className="w-3 h-3" />
+                        Cycle Survivor x{survivorWinCount}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </section>
+
+              {/* Default Card Preset */}
+              <section className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                    Default Card Preset
+                  </p>
+                  {newsprintUnlocked && (
+                    <span className="font-mono text-[10px] text-zinc-400">
+                      Newsprint unlocked
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                  {surfaces.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => updateSettings({ default_surface: s.id as SurfaceId })}
+                      className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono border transition cursor-pointer ${
+                        settings.default_surface === s.id
+                          ? 'bg-zinc-100 text-black border-zinc-100 font-medium'
+                          : 'bg-zinc-900/80 text-zinc-400 border-zinc-800 hover:border-zinc-700'
+                      }`}
+                    >
+                      <span className={`w-2.5 h-2.5 rounded-full border ${s.dot}`} />
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+
+                {!newsprintUnlocked && (
+                  <p className="font-mono text-[10px] text-zinc-500">
+                    Win a Cycle Survivor to unlock the Newsprint card surface.
+                  </p>
+                )}
+
+                <div className="flex items-center gap-1.5">
+                  {FONTS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => updateSettings({ default_font: f.id as FontId })}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-mono border transition cursor-pointer ${
+                        settings.default_font === f.id
+                          ? 'bg-zinc-800 text-white border-zinc-600'
+                          : 'bg-zinc-950 text-zinc-500 border-zinc-800/80 hover:text-zinc-300'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              {/* Typing Sound Toggle */}
+              <section className="flex items-center justify-between rounded-2xl bg-zinc-950 border border-zinc-800/80 px-4 py-3">
+                <div className="flex items-center gap-2.5">
+                  {settings.sound_on ? (
+                    <Volume2 className="w-4 h-4 text-zinc-300" />
+                  ) : (
+                    <VolumeX className="w-4 h-4 text-zinc-500" />
+                  )}
+                  <div>
+                    <p className="text-xs font-medium text-zinc-100">Keystroke sound</p>
+                    <p className="font-mono text-[10px] text-zinc-500">
+                      Tactile clicks while typing in composer
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ sound_on: !settings.sound_on })}
+                  className={`px-3 py-1 rounded-full font-mono text-[11px] border transition cursor-pointer ${
+                    settings.sound_on
+                      ? 'bg-zinc-100 text-black border-zinc-100 font-medium'
+                      : 'bg-zinc-900 text-zinc-400 border-zinc-800'
+                  }`}
+                >
+                  {settings.sound_on ? 'on' : 'off'}
+                </button>
+              </section>
+
+              {/* Vault Export */}
+              <section className="flex items-center justify-between rounded-2xl bg-zinc-950 border border-zinc-800/80 px-4 py-3">
+                <div>
+                  <p className="text-xs font-medium text-zinc-100">Export Private Vault</p>
+                  <p className="font-mono text-[10px] text-zinc-500">
+                    Download all your thoughts as JSON
+                  </p>
+                </div>
+                <a
+                  href="/api/account"
+                  download
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-700 font-mono text-[11px] text-zinc-200 hover:bg-zinc-800 transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  export
+                </a>
+              </section>
+
+              {/* Blocked Authors */}
+              <section className="rounded-2xl bg-zinc-950 border border-zinc-800/80 p-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                    <Ban className="w-3.5 h-3.5" />
+                    Blocked Authors ({blocks.length})
+                  </span>
+                  {blocks.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearAllBlocks}
+                      className="font-mono text-[11px] text-zinc-400 hover:text-white underline cursor-pointer"
+                    >
+                      unblock all
+                    </button>
+                  )}
+                </div>
+
+                {loadingBlocks ? (
+                  <p className="font-mono text-[11px] text-zinc-500">loading...</p>
+                ) : blocks.length === 0 ? (
+                  <p className="font-mono text-[11px] text-zinc-500">
+                    You have not blocked anyone.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {blocks.map((b) => (
+                      <div
+                        key={b.blocked_author_id}
+                        className="flex items-center justify-between text-xs font-mono bg-[#111114] border border-zinc-800/80 rounded-xl px-3 py-2"
+                      >
+                        <span className="text-zinc-300">{b.label}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleUnblock(b.blocked_author_id)}
+                          className="text-[11px] text-zinc-400 hover:text-white cursor-pointer"
+                        >
+                          unblock
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {/* Sign Out & Account Deletion */}
+              <section className="space-y-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="w-full py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 font-mono text-xs flex items-center justify-center gap-2 hover:bg-zinc-800 transition cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Sign out
+                </button>
+
+                {!showDeleteBox ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowDeleteBox(true)}
+                    className="w-full py-2.5 rounded-xl bg-transparent border border-rose-950 text-rose-400 font-mono text-xs flex items-center justify-center gap-2 hover:bg-rose-950/30 transition cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete account permanently
+                  </button>
+                ) : (
+                  <div className="rounded-2xl bg-rose-950/25 border border-rose-900/60 p-3.5 space-y-2.5">
+                    <p className="text-xs text-rose-200 leading-relaxed">
+                      This permanently deletes your account, live posts, replies, and Private Vault.
+                      Type <span className="font-mono font-bold">DELETE</span> to confirm.
+                    </p>
+                    <input
+                      value={deleteInput}
+                      onChange={(e) => setDeleteInput(e.target.value)}
+                      placeholder="Type DELETE"
+                      className="w-full rounded-xl bg-zinc-950 border border-rose-900/60 px-3 py-2 font-mono text-xs text-zinc-100 outline-none"
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowDeleteBox(false)
+                          setDeleteInput('')
+                        }}
+                        className="flex-1 py-2 rounded-xl bg-zinc-900 text-zinc-300 font-mono text-xs cursor-pointer"
+                      >
+                        cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deleteInput.trim() !== 'DELETE' || deletingAccount}
+                        onClick={handleDeleteAccount}
+                        className="flex-1 py-2 rounded-xl bg-rose-600 text-white font-mono text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                      >
+                        {deletingAccount ? 'deleting...' : 'confirm delete'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {error && (
+                <p className="text-xs font-mono text-rose-400 bg-rose-950/40 border border-rose-900/60 rounded-xl px-3 py-2">
+                  {error}
+                </p>
+              )}
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}

@@ -1,15 +1,16 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Volume2, VolumeX, X, ArrowUp } from 'lucide-react'
 import {
-  COMPOSER_SURFACES,
   FONTS,
   FONT_CLASS,
   SURFACE_STYLES,
   type FontId,
+  type SurfaceId,
 } from '@/lib/surfaces'
+import { getAvailableSurfaces } from '@/lib/unlocks'
 import {
   FREQUENCIES,
   FREQUENCY_MAP,
@@ -19,28 +20,43 @@ import {
 } from '@/lib/frequencies'
 import type { PublicThought } from '@/lib/types'
 
-const SOUND_STORAGE_KEY = 'kyt_sound_on'
-
 export default function ComposerDrawer({
   open,
   defaultFrequency,
+  defaultSurface,
+  defaultFont,
+  newsprintUnlocked,
+  soundOn,
   remainingInCycle,
   onClose,
+  onToggleSound,
   onCreated,
   onRemainingChange,
 }: {
   open: boolean
   defaultFrequency: FrequencyId
+  defaultSurface: SurfaceId
+  defaultFont: FontId
+  newsprintUnlocked: boolean
+  soundOn: boolean
   remainingInCycle: number | null
   onClose: () => void
+  onToggleSound: () => void
   onCreated: (thought: PublicThought, remaining?: number) => void
   onRemainingChange: (remaining: number) => void
 }) {
+  const surfaces = useMemo(
+    () => getAvailableSurfaces(newsprintUnlocked),
+    [newsprintUnlocked]
+  )
+
   const [content, setContent] = useState('')
   const [frequency, setFrequency] = useState<FrequencyId>(defaultFrequency)
-  const [surfaceIdx, setSurfaceIdx] = useState(0)
-  const [font, setFont] = useState<FontId>('clean')
-  const [soundOn, setSoundOn] = useState(true)
+  const [surfaceIdx, setSurfaceIdx] = useState(() => {
+    const idx = surfaces.findIndex((s) => s.id === defaultSurface)
+    return idx >= 0 ? idx : 0
+  })
+  const [font, setFont] = useState<FontId>(defaultFont)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -49,35 +65,25 @@ export default function ComposerDrawer({
   const touchStartX = useRef<number | null>(null)
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(SOUND_STORAGE_KEY)
-    if (saved !== null) {
-      setSoundOn(saved === 'true')
-    }
-  }, [])
-
-  useEffect(() => {
     if (open) {
       setFrequency(defaultFrequency)
+      const idx = surfaces.findIndex((s) => s.id === defaultSurface)
+      setSurfaceIdx(idx >= 0 ? idx : 0)
+      setFont(defaultFont)
       setError(null)
       setNotice(null)
     }
-  }, [open, defaultFrequency])
+  }, [open, defaultFrequency, defaultSurface, defaultFont, surfaces])
 
-  const surface = COMPOSER_SURFACES[surfaceIdx].id
+  const safeIdx = surfaceIdx >= 0 && surfaceIdx < surfaces.length ? surfaceIdx : 0
+  const currentSurface = surfaces[safeIdx]
+  const surface = currentSurface.id
   const styles = SURFACE_STYLES[surface]
   const freqConfig = FREQUENCY_MAP[frequency] ?? FREQUENCY_MAP['daily-prompt']
 
   const showQuietLimit =
     remainingInCycle !== null && remainingInCycle <= LOW_ALLOWANCE_THRESHOLD
   const isAtCycleLimit = remainingInCycle !== null && remainingInCycle <= 0
-
-  function toggleSound() {
-    setSoundOn((prev) => {
-      const next = !prev
-      window.localStorage.setItem(SOUND_STORAGE_KEY, String(next))
-      return next
-    })
-  }
 
   function playClick(pitch = 720) {
     if (!soundOn || typeof window === 'undefined') return
@@ -107,7 +113,7 @@ export default function ComposerDrawer({
 
   function cycleSurface(delta: number) {
     playClick(520)
-    setSurfaceIdx((prev) => (prev + delta + COMPOSER_SURFACES.length) % COMPOSER_SURFACES.length)
+    setSurfaceIdx((prev) => (prev + delta + surfaces.length) % surfaces.length)
   }
 
   async function handleSubmit() {
@@ -141,8 +147,6 @@ export default function ComposerDrawer({
 
       onCreated(data.thought, data.remainingInCycle)
       setContent('')
-      setSurfaceIdx(0)
-      setFont('clean')
       onClose()
     } catch {
       setError('Network error. Try again.')
@@ -177,7 +181,7 @@ export default function ComposerDrawer({
                 </span>
                 <button
                   type="button"
-                  onClick={toggleSound}
+                  onClick={onToggleSound}
                   className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
                   aria-label="Toggle typing sound"
                 >
@@ -256,14 +260,14 @@ export default function ComposerDrawer({
               <div
                 className={`pt-3 mt-2 border-t flex items-center justify-between font-mono text-[11px] ${styles.divider} ${styles.muted}`}
               >
-                <span>swipe card · {COMPOSER_SURFACES[surfaceIdx].label.toLowerCase()}</span>
+                <span>swipe card · {currentSurface.label.toLowerCase()}</span>
                 <span>{280 - content.length}</span>
               </div>
             </div>
 
             {/* Surface switcher */}
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              {COMPOSER_SURFACES.map((s, idx) => (
+              {surfaces.map((s, idx) => (
                 <button
                   key={s.id}
                   type="button"
@@ -272,7 +276,7 @@ export default function ComposerDrawer({
                     setSurfaceIdx(idx)
                   }}
                   className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono border transition cursor-pointer ${
-                    idx === surfaceIdx
+                    idx === safeIdx
                       ? 'bg-zinc-100 text-black border-zinc-100 font-medium'
                       : 'bg-zinc-900/80 text-zinc-400 border-zinc-800 hover:border-zinc-700'
                   }`}

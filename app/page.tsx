@@ -1,7 +1,15 @@
 import { createClient } from '@/lib/supabase/server'
 import KytShell from '@/components/KytShell'
 import { MAX_THOUGHTS_PER_CYCLE, type FrequencyId } from '@/lib/frequencies'
-import type { PublicThought, Survivor, VaultThought } from '@/lib/types'
+import type { FontId, SurfaceId } from '@/lib/surfaces'
+import { getUserUnlockStatus } from '@/lib/unlocks-server'
+import type {
+  ActivityItem,
+  PublicThought,
+  Survivor,
+  UserSettings,
+  VaultThought,
+} from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,39 +19,67 @@ export default async function HomePage() {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const [{ data: cycle }, { data: thoughts }, { data: survivors }, vaultResult] =
-    await Promise.all([
-      supabase
-        .from('cycles')
-        .select('id, cycle_number, prompt, ends_at')
-        .eq('is_active', true)
-        .order('cycle_number', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from('public_thoughts')
-        .select(
-          'id, content, surface, font, frequency, echo_count, reply_count, created_at, is_mine, has_echoed'
-        )
-        .order('created_at', { ascending: false })
-        .limit(60),
-      supabase
-        .from('survivors')
-        .select(
-          'id, cycle_number, prompt, content, surface, font, frequency, echo_count, archived_at'
-        )
-        .order('cycle_number', { ascending: false })
-        .limit(30),
-      user
-        ? supabase
-            .from('thoughts')
-            .select(
-              'id, cycle_id, content, surface, font, frequency, echo_count, reply_count, is_live, created_at, cycles(cycle_number, prompt)'
-            )
-            .order('created_at', { ascending: false })
-            .limit(50)
-        : Promise.resolve({ data: null }),
-    ])
+  const [
+    { data: cycle },
+    { data: thoughts },
+    { data: survivors },
+    vaultResult,
+    settingsResult,
+    notificationsResult,
+    unlockStatus,
+  ] = await Promise.all([
+    supabase
+      .from('cycles')
+      .select('id, cycle_number, prompt, ends_at')
+      .eq('is_active', true)
+      .order('cycle_number', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from('public_thoughts')
+      .select(
+        'id, content, surface, font, frequency, echo_count, reply_count, created_at, is_mine, has_echoed'
+      )
+      .order('created_at', { ascending: false })
+      .limit(60),
+    supabase
+      .from('survivors')
+      .select(
+        'id, cycle_number, prompt, content, surface, font, frequency, echo_count, archived_at'
+      )
+      .order('cycle_number', { ascending: false })
+      .limit(30),
+    user
+      ? supabase
+          .from('thoughts')
+          .select(
+            'id, cycle_id, content, surface, font, frequency, echo_count, reply_count, is_live, created_at, cycles(cycle_number, prompt)'
+          )
+          .order('created_at', { ascending: false })
+          .limit(50)
+      : Promise.resolve({ data: null }),
+    user
+      ? supabase
+          .from('user_settings')
+          .select('default_surface, default_font, sound_on')
+          .eq('user_id', user.id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    user
+      ? supabase
+          .from('notifications')
+          .select('id, type, thought_id, title, body, is_read, created_at')
+          .order('created_at', { ascending: false })
+          .limit(30)
+      : Promise.resolve({ data: null }),
+    user
+      ? getUserUnlockStatus(user.id)
+      : Promise.resolve({
+          newsprintUnlocked: false,
+          isFoundingCohort: false,
+          isSurvivorWinner: false,
+        }),
+  ])
 
   const rawVault = vaultResult.data ?? []
 
@@ -52,8 +88,8 @@ export default async function HomePage() {
     return {
       id: row.id,
       content: row.content,
-      surface: row.surface,
-      font: row.font,
+      surface: row.surface as SurfaceId,
+      font: row.font as FontId,
       frequency: (row.frequency ?? 'daily-prompt') as FrequencyId,
       echo_count: row.echo_count,
       reply_count: row.reply_count,
@@ -73,6 +109,12 @@ export default async function HomePage() {
     ? Math.max(0, MAX_THOUGHTS_PER_CYCLE - usedThisCycle)
     : null
 
+  const initialSettings: UserSettings = {
+    default_surface: (settingsResult.data?.default_surface ?? 'obsidian') as SurfaceId,
+    default_font: (settingsResult.data?.default_font ?? 'clean') as FontId,
+    sound_on: settingsResult.data?.sound_on ?? true,
+  }
+
   return (
     <KytShell
       initialCycle={cycle}
@@ -80,6 +122,11 @@ export default async function HomePage() {
       initialVault={vaultThoughts}
       initialSurvivors={(survivors ?? []) as Survivor[]}
       initialRemainingInCycle={initialRemainingInCycle}
+      initialSettings={initialSettings}
+      initialActivity={(notificationsResult.data ?? []) as ActivityItem[]}
+      newsprintUnlocked={unlockStatus.newsprintUnlocked}
+      isFoundingCohort={unlockStatus.isFoundingCohort}
+      userEmail={user?.email ?? null}
       isSignedIn={Boolean(user)}
     />
   )

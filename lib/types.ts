@@ -46,3 +46,19 @@ export type Survivor = {
   echo_count: number
   archived_at: string
 }
+
+export type UserSettings = {
+  default_surface: SurfaceId
+  default_font: FontId
+  sound_on: boolean
+}
+
+export type ActivityItem = {
+  id: string
+  type: 'reply' | 'milestone' | 'survivor'
+  thought_id: string | null
+  title: string
+  body: string
+  is_read: boolean
+  created_at: string
+}
