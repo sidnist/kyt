@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Flame, Lock, Plus, Radio, LogOut } from 'lucide-react'
+import { Flame, Lock, Plus, Radio, LogOut, Clock, TrendingUp } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import type { Cycle, PublicThought, Survivor, VaultThought } from '@/lib/types'
 import SignInModal from './SignInModal'
@@ -42,6 +42,7 @@ export default function KytShell({
   const [thoughts, setThoughts] = useState<PublicThought[]>(initialThoughts)
   const [vaultThoughts, setVaultThoughts] = useState<VaultThought[]>(initialVault)
   const [activeTab, setActiveTab] = useState<'feed' | 'vault'>('feed')
+  const [sortBy, setSortBy] = useState<'fresh' | 'top'>('fresh')
   const [showAuth, setShowAuth] = useState(false)
   const [showComposer, setShowComposer] = useState(false)
   const [activeThread, setActiveThread] = useState<PublicThought | null>(null)
@@ -82,6 +83,20 @@ export default function KytShell({
     return top && top.echo_count > 0 ? top.id : null
   }, [thoughts])
 
+  const sortedThoughts = useMemo(() => {
+    const list = [...thoughts]
+    if (sortBy === 'top') {
+      return list.sort(
+        (a, b) =>
+          b.echo_count - a.echo_count ||
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      )
+    }
+    return list.sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    )
+  }, [thoughts, sortBy])
+
   function requireAuth(action: () => void) {
     if (!isSignedIn) {
       setShowAuth(true)
@@ -113,6 +128,21 @@ export default function KytShell({
       },
       ...prev,
     ])
+  }
+
+  function handleEchoChange(thoughtId: string, echoed: boolean, echoCount: number) {
+    setThoughts((prev) =>
+      prev.map((item) =>
+        item.id === thoughtId
+          ? { ...item, has_echoed: echoed, echo_count: echoCount }
+          : item
+      )
+    )
+    setVaultThoughts((prev) =>
+      prev.map((item) =>
+        item.id === thoughtId ? { ...item, echo_count: echoCount } : item
+      )
+    )
   }
 
   function handleVaultDelete(deletedId: string) {
@@ -187,12 +217,45 @@ export default function KytShell({
                 className="inline-flex items-center gap-1.5 text-xs font-mono px-4 py-2 rounded-full bg-zinc-100 text-black font-medium cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Key the first thought
+                Key your first thought
               </button>
             </div>
           ) : (
             <div className="space-y-3">
-              {thoughts.map((t) => (
+              {/* Fresh / Top Sort Bar */}
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[11px] text-zinc-500 uppercase tracking-wider">
+                  {thoughts.length} {thoughts.length === 1 ? 'thought' : 'thoughts'}
+                </span>
+                <div className="inline-flex p-0.5 rounded-lg bg-zinc-950 border border-zinc-800/80 font-mono text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setSortBy('fresh')}
+                    className={`px-2.5 py-1 rounded-md flex items-center gap-1 transition cursor-pointer ${
+                      sortBy === 'fresh'
+                        ? 'bg-zinc-800 text-white font-medium'
+                        : 'text-zinc-500 hover:text-zinc-300'
+                    }`}
+                  >
+                    <Clock className="w-3 h-3" />
+                    fresh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSortBy('top')}
+                    className={`px-2.5 py-1 rounded-md flex items-center gap-1 transition cursor-pointer ${
+                      sortBy === 'top'
+                        ? 'bg-zinc-800 text-white font-medium'
+                        : 'text-zinc-500 hover:text-zinc-300'
+                    }`}
+                  >
+                    <TrendingUp className="w-3 h-3" />
+                    top
+                  </button>
+                </div>
+              </div>
+
+              {sortedThoughts.map((t) => (
                 <ThoughtCard
                   key={t.id}
                   thought={t}
@@ -200,6 +263,8 @@ export default function KytShell({
                   onRequireAuth={requireAuth}
                   onOpenReplies={(selected) => setActiveThread(selected)}
                   onShare={(selected) => setShareThought(selected)}
+                  onEchoChange={handleEchoChange}
+                  onDelete={handleVaultDelete}
                   onBlocked={(id) =>
                     setThoughts((prev) => prev.filter((item) => item.id !== id))
                   }

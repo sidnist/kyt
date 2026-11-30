@@ -1,7 +1,16 @@
 'use client'
 
 import { useState } from 'react'
-import { Heart, MessageCircle, MoreHorizontal, Flag, Ban, Share2 } from 'lucide-react'
+import {
+  Heart,
+  MessageCircle,
+  MoreHorizontal,
+  Flag,
+  Ban,
+  Share2,
+  Trash2,
+  Trophy,
+} from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/surfaces'
 import type { PublicThought } from '@/lib/types'
@@ -18,6 +27,8 @@ export default function ThoughtCard({
   onRequireAuth,
   onOpenReplies,
   onShare,
+  onEchoChange,
+  onDelete,
   onBlocked,
 }: {
   thought: PublicThought
@@ -25,22 +36,30 @@ export default function ThoughtCard({
   onRequireAuth: (action: () => void) => void
   onOpenReplies: (thought: PublicThought) => void
   onShare: (thought: PublicThought) => void
+  onEchoChange: (thoughtId: string, echoed: boolean, echoCount: number) => void
+  onDelete: (thoughtId: string) => void
   onBlocked: (thoughtId: string) => void
 }) {
-  const [echoed, setEchoed] = useState(thought.has_echoed)
-  const [echoCount, setEchoCount] = useState(thought.echo_count)
+  const [echoPending, setEchoPending] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [reported, setReported] = useState(false)
 
   const styles = SURFACE_STYLES[thought.surface as SurfaceId] ?? SURFACE_STYLES.obsidian
   const fontClass = FONT_CLASS[thought.font as FontId] ?? FONT_CLASS.clean
 
   function handleEcho() {
+    if (echoPending) return
+
     onRequireAuth(async () => {
-      const prevEchoed = echoed
-      const prevCount = echoCount
-      setEchoed(!prevEchoed)
-      setEchoCount(prevCount + (prevEchoed ? -1 : 1))
+      const prevEchoed = thought.has_echoed
+      const prevCount = thought.echo_count
+      const optimisticEchoed = !prevEchoed
+      const optimisticCount = Math.max(0, prevCount + (prevEchoed ? -1 : 1))
+
+      setEchoPending(true)
+      onEchoChange(thought.id, optimisticEchoed, optimisticCount)
 
       const supabase = createClient()
       const { data, error } = await supabase.rpc('toggle_echo', {
@@ -48,13 +67,27 @@ export default function ThoughtCard({
       })
 
       if (error) {
-        setEchoed(prevEchoed)
-        setEchoCount(prevCount)
+        onEchoChange(thought.id, prevEchoed, prevCount)
       } else if (data) {
-        setEchoed(Boolean(data.echoed))
-        setEchoCount(Number(data.echo_count))
+        onEchoChange(thought.id, Boolean(data.echoed), Number(data.echo_count))
       }
+
+      setEchoPending(false)
     })
+  }
+
+  async function handleDelete() {
+    if (deleting) return
+    setDeleting(true)
+    const supabase = createClient()
+    const { error } = await supabase.from('thoughts').delete().eq('id', thought.id)
+    setDeleting(false)
+
+    if (!error) {
+      setMenuOpen(false)
+      setConfirmDelete(false)
+      onDelete(thought.id)
+    }
   }
 
   function handleReport() {
@@ -83,15 +116,18 @@ export default function ThoughtCard({
   return (
     <article
       className={`relative rounded-2xl border p-4 space-y-3.5 transition ${styles.card} ${
-        echoCount >= 50 ? 'ring-1 ring-amber-400/40' : ''
+        thought.echo_count >= 50 ? 'ring-1 ring-amber-400/40' : ''
       }`}
     >
       {/* Optional Leader / Mine micro-badges */}
       {(isLeader || thought.is_mine || reported) && (
         <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider">
           {isLeader && (
-            <span className={`px-2 py-0.5 rounded-full border ${styles.badge}`}>
-              ★ leading survivor
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${styles.badge}`}
+            >
+              <Trophy className="w-2.5 h-2.5" />
+              leading survivor
             </span>
           )}
           {thought.is_mine && (
@@ -112,13 +148,14 @@ export default function ThoughtCard({
         <div className="flex items-center gap-4">
           <button
             type="button"
+            disabled={echoPending}
             onClick={handleEcho}
             className={`flex items-center gap-1.5 transition cursor-pointer ${
-              echoed ? 'text-rose-500 font-semibold' : 'hover:opacity-80'
+              thought.has_echoed ? 'text-rose-500 font-semibold' : 'hover:opacity-80'
             }`}
           >
-            <Heart className={`w-3.5 h-3.5 ${echoed ? 'fill-current' : ''}`} />
-            <span>{echoCount}</span>
+            <Heart className={`w-3.5 h-3.5 ${thought.has_echoed ? 'fill-current' : ''}`} />
+            <span>{thought.echo_count}</span>
           </button>
 
           <button
@@ -143,39 +180,76 @@ export default function ThoughtCard({
         <div className="flex items-center gap-2.5">
           <span className="text-[11px]">{timeAgo(thought.created_at)}</span>
 
-          {!thought.is_mine && (
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setMenuOpen((o) => !o)}
-                className="p-1 rounded hover:bg-black/10 cursor-pointer"
-                aria-label="Post options"
-              >
-                <MoreHorizontal className="w-3.5 h-3.5" />
-              </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen((o) => !o)
+                setConfirmDelete(false)
+              }}
+              className="p-1 rounded hover:bg-black/10 cursor-pointer"
+              aria-label="Post options"
+            >
+              <MoreHorizontal className="w-3.5 h-3.5" />
+            </button>
 
-              {menuOpen && (
-                <div className="absolute right-0 bottom-7 z-20 w-40 rounded-xl bg-[#141418] border border-zinc-800 text-zinc-200 shadow-xl py-1 text-xs font-mono">
-                  <button
-                    type="button"
-                    onClick={handleReport}
-                    className="w-full px-3 py-2 flex items-center gap-2 hover:bg-zinc-800 text-left cursor-pointer"
-                  >
-                    <Flag className="w-3.5 h-3.5 text-amber-400" />
-                    Report post
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleBlock}
-                    className="w-full px-3 py-2 flex items-center gap-2 hover:bg-zinc-800 text-rose-400 text-left cursor-pointer"
-                  >
-                    <Ban className="w-3.5 h-3.5" />
-                    Block author
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+            {menuOpen && (
+              <div className="absolute right-0 bottom-7 z-20 w-44 rounded-xl bg-[#141418] border border-zinc-800 text-zinc-200 shadow-xl py-1 text-xs font-mono">
+                {thought.is_mine ? (
+                  confirmDelete ? (
+                    <div className="px-3 py-2 space-y-2">
+                      <p className="text-[11px] text-zinc-400">Delete from feed & vault?</p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(false)}
+                          className="flex-1 py-1 rounded bg-zinc-800 text-zinc-300 text-[11px] cursor-pointer"
+                        >
+                          cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deleting}
+                          onClick={handleDelete}
+                          className="flex-1 py-1 rounded bg-rose-600 text-white text-[11px] font-medium cursor-pointer disabled:opacity-50"
+                        >
+                          {deleting ? '...' : 'delete'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(true)}
+                      className="w-full px-3 py-2 flex items-center gap-2 hover:bg-zinc-800 text-rose-400 text-left cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete post
+                    </button>
+                  )
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleReport}
+                      className="w-full px-3 py-2 flex items-center gap-2 hover:bg-zinc-800 text-left cursor-pointer"
+                    >
+                      <Flag className="w-3.5 h-3.5 text-amber-400" />
+                      Report post
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleBlock}
+                      className="w-full px-3 py-2 flex items-center gap-2 hover:bg-zinc-800 text-rose-400 text-left cursor-pointer"
+                    >
+                      <Ban className="w-3.5 h-3.5" />
+                      Block author
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </article>

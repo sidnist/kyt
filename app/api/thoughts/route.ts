@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { moderateText } from '@/lib/moderation'
+import { logModerationEvent, moderateText } from '@/lib/moderation'
 import { COMPOSER_SURFACES, FONTS } from '@/lib/surfaces'
 
 const ALLOWED_SURFACES = new Set<string>(COMPOSER_SURFACES.map((s) => s.id))
@@ -31,7 +31,6 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient()
 
-  // Lightweight DB rate limit: 1 thought per 15 seconds per user
   const cutoff = new Date(Date.now() - 15_000).toISOString()
   const { data: recent } = await admin
     .from('thoughts')
@@ -47,11 +46,9 @@ export async function POST(request: Request) {
     )
   }
 
+  let mod
   try {
-    const mod = await moderateText(content)
-    if (mod.flagged) {
-      return NextResponse.json({ error: mod.reason }, { status: 422 })
-    }
+    mod = await moderateText(content)
   } catch (err) {
     console.error('Moderation error:', err)
     return NextResponse.json(
@@ -60,7 +57,17 @@ export async function POST(request: Request) {
     )
   }
 
-  const { data: cycle } = await admin
+  if (mod.decision === 'block') {
+    await logModerationEvent({
+      authorId: user.id,
+      contentType: 'thought',
+      content,
+      result: mod,
+    })
+    return NextResponse.json({ error: mod.reason }, { status: 422 })
+  }
+
+  const { data: cycle, error: cycleError } = await admin
     .from('cycles')
     .select('id')
     .eq('is_active', true)
@@ -68,9 +75,16 @@ export async function POST(request: Request) {
     .limit(1)
     .maybeSingle()
 
+  if (cycleError) {
+    console.error('CYCLE QUERY ERROR:', cycleError)
+    return NextResponse.json({ error: cycleError.message }, { status: 500 })
+  }
+
   if (!cycle) {
     return NextResponse.json({ error: 'No active cycle right now.' }, { status: 503 })
   }
+
+  const isQuarantined = mod.decision === 'quarantine'
 
   const { data: inserted, error } = await admin
     .from('thoughts')
@@ -80,6 +94,7 @@ export async function POST(request: Request) {
       content,
       surface,
       font,
+      is_hidden: isQuarantined,
     })
     .select('id, cycle_id, content, surface, font, echo_count, reply_count, created_at')
     .single()
@@ -89,7 +104,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Could not publish thought.' }, { status: 500 })
   }
 
-  // Notice author_id is never included in the response
+  if (isQuarantined) {
+    await logModerationEvent({
+      authorId: user.id,
+      contentType: 'thought',
+      thoughtId: inserted.id,
+      content,
+      result: mod,
+    })
+    return NextResponse.json(
+      {
+        quarantined: true,
+        message: mod.reason,
+      },
+      { status: 202 }
+    )
+  }
+
   return NextResponse.json(
     {
       thought: {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Volume2, VolumeX, X, ArrowUp } from 'lucide-react'
 import {
@@ -9,20 +9,10 @@ import {
   FONT_CLASS,
   SURFACE_STYLES,
   type FontId,
-  type SurfaceId,
 } from '@/lib/surfaces'
+import type { PublicThought } from '@/lib/types'
 
-export type PublicThought = {
-  id: string
-  content: string
-  surface: SurfaceId
-  font: FontId
-  echo_count: number
-  reply_count: number
-  created_at: string
-  is_mine: boolean
-  has_echoed: boolean
-}
+const SOUND_STORAGE_KEY = 'kyt_sound_on'
 
 export default function ComposerDrawer({
   open,
@@ -39,12 +29,35 @@ export default function ComposerDrawer({
   const [soundOn, setSoundOn] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const audioRef = useRef<AudioContext | null>(null)
   const touchStartX = useRef<number | null>(null)
 
+  useEffect(() => {
+    const saved = window.localStorage.getItem(SOUND_STORAGE_KEY)
+    if (saved !== null) {
+      setSoundOn(saved === 'true')
+    }
+  }, [])
+
+  useEffect(() => {
+    if (open) {
+      setError(null)
+      setNotice(null)
+    }
+  }, [open])
+
   const surface = COMPOSER_SURFACES[surfaceIdx].id
   const styles = SURFACE_STYLES[surface]
+
+  function toggleSound() {
+    setSoundOn((prev) => {
+      const next = !prev
+      window.localStorage.setItem(SOUND_STORAGE_KEY, String(next))
+      return next
+    })
+  }
 
   function playClick(pitch = 720) {
     if (!soundOn || typeof window === 'undefined') return
@@ -81,6 +94,7 @@ export default function ComposerDrawer({
     if (!content.trim() || submitting) return
     setSubmitting(true)
     setError(null)
+    setNotice(null)
 
     try {
       const res = await fetch('/api/thoughts', {
@@ -89,6 +103,12 @@ export default function ComposerDrawer({
         body: JSON.stringify({ content, surface, font }),
       })
       const data = await res.json()
+
+      if (res.status === 202 || data.quarantined) {
+        setContent('')
+        setNotice(data.message ?? 'Sent for quick review before going live.')
+        return
+      }
 
       if (!res.ok) {
         setError(data.error ?? 'Could not post thought.')
@@ -129,11 +149,11 @@ export default function ComposerDrawer({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs uppercase tracking-widest text-zinc-400">
-                  Key a thought
+                  Key your thought
                 </span>
                 <button
                   type="button"
-                  onClick={() => setSoundOn((s) => !s)}
+                  onClick={toggleSound}
                   className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
                   aria-label="Toggle typing sound"
                 >
@@ -170,7 +190,7 @@ export default function ComposerDrawer({
                   setContent(e.target.value.slice(0, 280))
                   playClick(760)
                 }}
-                placeholder="Say it anonymously before the board wipes..."
+                placeholder="Key it anonymously before the board wipes..."
                 rows={4}
                 autoFocus
                 className={`w-full bg-transparent resize-none outline-none ${FONT_CLASS[font]} ${styles.placeholder}`}
@@ -242,6 +262,12 @@ export default function ComposerDrawer({
             {error && (
               <p className="text-xs font-mono text-rose-400 bg-rose-950/40 border border-rose-900/60 rounded-xl px-3 py-2">
                 {error}
+              </p>
+            )}
+
+            {notice && (
+              <p className="text-xs font-mono text-amber-300 bg-amber-950/40 border border-amber-800/60 rounded-xl px-3 py-2">
+                {notice}
               </p>
             )}
           </motion.div>

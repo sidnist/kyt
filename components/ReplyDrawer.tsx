@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUp, X } from 'lucide-react'
-import type { PublicThought } from './ComposerDrawer'
+import type { PublicThought } from '@/lib/types'
 
 type PublicReply = {
   id: string
@@ -32,11 +32,13 @@ export default function ReplyDrawer({
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
     if (!thought) return
     setLoading(true)
     setError(null)
+    setNotice(null)
     fetch(`/api/replies?thoughtId=${encodeURIComponent(thought.id)}`)
       .then((r) => r.json())
       .then((d) => setReplies(d.replies ?? []))
@@ -53,6 +55,7 @@ export default function ReplyDrawer({
 
     setSending(true)
     setError(null)
+    setNotice(null)
 
     try {
       const res = await fetch('/api/replies', {
@@ -61,6 +64,12 @@ export default function ReplyDrawer({
         body: JSON.stringify({ thoughtId: thought.id, content: text }),
       })
       const data = await res.json()
+
+      if (res.status === 202 || data.quarantined) {
+        setText('')
+        setNotice(data.message ?? 'Reply sent for quick review.')
+        return
+      }
 
       if (!res.ok) {
         setError(data.error ?? 'Could not send reply.')
@@ -157,6 +166,7 @@ export default function ReplyDrawer({
             {/* Reply composer */}
             <div className="p-4 border-t border-zinc-900 space-y-2">
               {error && <p className="text-xs font-mono text-rose-400">{error}</p>}
+              {notice && <p className="text-xs font-mono text-amber-300">{notice}</p>}
               <div className="flex items-center gap-2">
                 <input
                   value={text}

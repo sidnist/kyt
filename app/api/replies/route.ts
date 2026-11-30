@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { moderateText } from '@/lib/moderation'
+import { logModerationEvent, moderateText } from '@/lib/moderation'
 
 export async function GET(request: Request) {
   const thoughtId = new URL(request.url).searchParams.get('thoughtId')
@@ -9,7 +9,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Missing thoughtId' }, { status: 400 })
   }
 
-  // Uses standard SSR client so public_replies enforces blocks and strips author_id
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('public_replies')
@@ -74,14 +73,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'This thought is no longer live.' }, { status: 404 })
   }
 
+  let mod
   try {
-    const mod = await moderateText(content)
-    if (mod.flagged) {
-      return NextResponse.json({ error: mod.reason }, { status: 422 })
-    }
+    mod = await moderateText(content)
   } catch (err) {
     console.error('Reply moderation error:', err)
     return NextResponse.json({ error: 'Safety check unavailable.' }, { status: 503 })
+  }
+
+  if (mod.decision === 'block') {
+    await logModerationEvent({
+      authorId: user.id,
+      contentType: 'reply',
+      thoughtId,
+      content,
+      result: mod,
+    })
+    return NextResponse.json({ error: mod.reason }, { status: 422 })
   }
 
   // Deterministic per-thread alias: OP for creator, else reuse or assign #01, #02...
@@ -113,6 +121,8 @@ export async function POST(request: Request) {
     }
   }
 
+  const isQuarantined = mod.decision === 'quarantine'
+
   const { data: inserted, error } = await admin
     .from('replies')
     .insert({
@@ -120,6 +130,7 @@ export async function POST(request: Request) {
       author_id: user.id,
       alias,
       content,
+      is_hidden: isQuarantined,
     })
     .select('id, thought_id, alias, content, created_at')
     .single()
@@ -128,7 +139,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Could not save reply.' }, { status: 500 })
   }
 
-  // Self-healing reply count sync
+  if (isQuarantined) {
+    await logModerationEvent({
+      authorId: user.id,
+      contentType: 'reply',
+      thoughtId,
+      replyId: inserted.id,
+      content,
+      result: mod,
+    })
+    return NextResponse.json(
+      {
+        quarantined: true,
+        message: mod.reason,
+      },
+      { status: 202 }
+    )
+  }
+
   const { count } = await admin
     .from('replies')
     .select('id', { count: 'exact', head: true })
