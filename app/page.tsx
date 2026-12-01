@@ -15,7 +15,11 @@ import type {
 
 export const dynamic = 'force-dynamic'
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+}) {
   const supabase = await createClient()
   const {
     data: { user },
@@ -135,10 +139,23 @@ export default async function HomePage() {
 
   const isAdmin = isAdminUser(user)
 
+  let initialThoughts = (thoughts ?? []) as PublicThought[]
+  if (
+    process.env.NODE_ENV === 'development' &&
+    !process.env.VERCEL &&
+    !process.env.VERCEL_ENV
+  ) {
+    const resolvedParams = await searchParams
+    if (resolvedParams.mock_tags === '1') {
+      const { getDevMockThoughts } = await import('@/lib/dev-mock-thoughts')
+      initialThoughts = getDevMockThoughts()
+    }
+  }
+
   return (
     <KytShell
       initialCycle={cycle}
-      initialThoughts={(thoughts ?? []) as PublicThought[]}
+      initialThoughts={initialThoughts}
       initialVault={vaultThoughts}
       initialSurvivors={(survivors ?? []) as Survivor[]}
       initialRemainingInCycle={initialRemainingInCycle}

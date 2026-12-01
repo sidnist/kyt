@@ -8,13 +8,29 @@ import {
   Flag,
   Ban,
   Share2,
+  Sparkles,
   Trash2,
   Trophy,
+  Waves,
+  Zap,
+  type LucideIcon,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/surfaces'
 import { FREQUENCY_MAP, type FrequencyId } from '@/lib/frequencies'
+import {
+  THOUGHT_TAG_META,
+  getThoughtTagBadgeClass,
+  type ThoughtTagId,
+} from '@/lib/tags'
 import type { PublicThought } from '@/lib/types'
+
+const TAG_ICONS: Record<ThoughtTagId, LucideIcon> = {
+  surviving: Trophy,
+  amplified: Zap,
+  resonating: Waves,
+  sparking: Sparkles,
+}
 
 function timeAgo(iso: string) {
   const mins = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000))
@@ -24,7 +40,7 @@ function timeAgo(iso: string) {
 
 export default function ThoughtCard({
   thought,
-  isLeader,
+  tag,
   onRequireAuth,
   onOpenReplies,
   onShare,
@@ -33,7 +49,7 @@ export default function ThoughtCard({
   onBlocked,
 }: {
   thought: PublicThought
-  isLeader: boolean
+  tag?: ThoughtTagId | null
   onRequireAuth: (action: () => void) => void
   onOpenReplies: (thought: PublicThought) => void
   onShare: (thought: PublicThought) => void
@@ -47,13 +63,28 @@ export default function ThoughtCard({
   const [deleting, setDeleting] = useState(false)
   const [reported, setReported] = useState(false)
 
-  const styles = SURFACE_STYLES[thought.surface as SurfaceId] ?? SURFACE_STYLES.obsidian
+  const surfaceId: SurfaceId = SURFACE_STYLES[thought.surface as SurfaceId]
+    ? (thought.surface as SurfaceId)
+    : 'obsidian'
+  const styles = SURFACE_STYLES[surfaceId]
   const fontClass = FONT_CLASS[thought.font as FontId] ?? FONT_CLASS.clean
   const freqLabel =
     FREQUENCY_MAP[thought.frequency as FrequencyId]?.label ?? '#daily-prompt'
+  const tagMeta = tag ? THOUGHT_TAG_META[tag] : null
+  const TagIcon = tag ? TAG_ICONS[tag] : null
 
   function handleEcho() {
     if (echoPending) return
+
+    if (
+      process.env.NODE_ENV === 'development' &&
+      thought.id.startsWith('dev-mock-')
+    ) {
+      const nextEchoed = !thought.has_echoed
+      const nextCount = Math.max(0, thought.echo_count + (nextEchoed ? 1 : -1))
+      onEchoChange(thought.id, nextEchoed, nextCount)
+      return
+    }
 
     onRequireAuth(async () => {
       const prevEchoed = thought.has_echoed
@@ -125,17 +156,21 @@ export default function ThoughtCard({
         thought.echo_count >= 50 ? 'ring-1 ring-amber-400/40' : ''
       }`}
     >
-      {/* Top badges: frequency + leader / yours */}
+      {/* Top badges: frequency + traction tag / yours */}
       <div className="flex items-center flex-wrap gap-1.5 font-mono text-[10px] tracking-wider">
         <span className={`px-2 py-0.5 rounded-full border ${styles.badge}`}>
           {freqLabel}
         </span>
-        {isLeader && (
+        {tag && tagMeta && TagIcon && (
           <span
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border uppercase ${styles.badge}`}
+            title={tagMeta.title}
+            className={`font-mono text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 ${getThoughtTagBadgeClass(
+              tag,
+              surfaceId
+            )}`}
           >
-            <Trophy className="w-2.5 h-2.5" />
-            leading survivor
+            <TagIcon className="w-3 h-3" />
+            {tagMeta.label}
           </span>
         )}
         {thought.is_mine && (

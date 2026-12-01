@@ -20,6 +20,7 @@ import {
   type FeedFilter,
   type FrequencyId,
 } from '@/lib/frequencies'
+import { computeThoughtTags } from '@/lib/tags'
 import type {
   ActivityItem,
   Cycle,
@@ -143,13 +144,7 @@ export default function KytShell({
     [activity]
   )
 
-  const leaderId = useMemo(() => {
-    const top = thoughts.reduce<PublicThought | null>(
-      (best, t) => (!best || t.echo_count > best.echo_count ? t : best),
-      null
-    )
-    return top && top.echo_count > 0 ? top.id : null
-  }, [thoughts])
+  const thoughtTags = useMemo(() => computeThoughtTags(thoughts), [thoughts])
 
   const visibleThoughts = useMemo(() => {
     const filtered =
@@ -599,7 +594,7 @@ export default function KytShell({
                   <ThoughtCard
                     key={t.id}
                     thought={t}
-                    isLeader={t.id === leaderId}
+                    tag={thoughtTags.get(t.id) ?? null}
                     onRequireAuth={requireAuth}
                     onOpenReplies={(selected) => setActiveThread(selected)}
                     onShare={(selected) => setShareThought(selected)}
