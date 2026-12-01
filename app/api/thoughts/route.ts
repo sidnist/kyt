@@ -1,7 +1,13 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { logModerationEvent, moderateText } from '@/lib/moderation'
+import {
+  checkUrlsAndPii,
+  logModerationEvent,
+  moderateText,
+  sanitizeUserText,
+} from '@/lib/moderation'
+import { verifySameOriginRequest } from '@/lib/security'
 import { COMPOSER_SURFACES, FONTS, type SurfaceId } from '@/lib/surfaces'
 import { getUserUnlockStatus } from '@/lib/unlocks-server'
 import {
@@ -16,7 +22,17 @@ const BASE_SURFACES = new Set<string>(COMPOSER_SURFACES.map((s) => s.id))
 const ALLOWED_FONTS = new Set<string>(FONTS.map((f) => f.id))
 const ALLOWED_FREQUENCIES = new Set<string>(FREQUENCIES.map((f) => f.id))
 
+type RateLimitSlotResult = {
+  allowed: boolean
+  reason?: 'cycle_limit' | 'cooldown' | 'hourly_limit'
+  wait_seconds?: number
+  remaining_in_cycle?: number
+}
+
 export async function POST(request: Request) {
+  const originError = verifySameOriginRequest(request)
+  if (originError) return originError
+
   const supabase = await createClient()
   const {
     data: { user },
@@ -27,7 +43,8 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null)
-  const content = typeof body?.content === 'string' ? body.content.trim() : ''
+  const rawContent = typeof body?.content === 'string' ? body.content : ''
+  const content = sanitizeUserText(rawContent)
 
   let surface: SurfaceId = BASE_SURFACES.has(body?.surface) ? body.surface : 'obsidian'
   if (body?.surface === 'newsprint') {
@@ -49,6 +66,14 @@ export async function POST(request: Request) {
     )
   }
 
+  // Deterministic local policy check (URLs / PII) runs before consuming a rate-limit slot
+  // or calling OpenAI, so normal users aren't penalized for accidentally pasting a link
+  // and un-rate-limited attempts can't flood moderation_logs.
+  const policyBlock = checkUrlsAndPii(content)
+  if (policyBlock) {
+    return NextResponse.json({ error: policyBlock.reason }, { status: 422 })
+  }
+
   const admin = createAdminClient()
 
   const { data: cycle, error: cycleError } = await admin
@@ -60,73 +85,60 @@ export async function POST(request: Request) {
     .maybeSingle()
 
   if (cycleError) {
-    console.error('CYCLE QUERY ERROR:', cycleError)
-    return NextResponse.json({ error: cycleError.message }, { status: 500 })
+    console.error('[kyt] Cycle query error:', cycleError)
+    return NextResponse.json({ error: 'Could not load active cycle.' }, { status: 500 })
   }
 
   if (!cycle) {
     return NextResponse.json({ error: 'No active cycle right now.' }, { status: 503 })
   }
 
-  // Three-layer anti-spam check in one query:
-  // 1) 10 per cycle  2) 4 per rolling hour  3) 60s burst cooldown
-  const now = Date.now()
-  const oneHourAgoMs = now - 3_600_000
-  const oneHourAgoIso = new Date(oneHourAgoMs).toISOString()
+  // Atomic 3-layer anti-spam check & reservation BEFORE OpenAI moderation
+  // Prevents race conditions (TOCTOU), delete-to-reset, and OpenAI billing abuse.
+  const { data: slotData, error: slotError } = await admin.rpc('consume_thought_slot', {
+    p_user_id: user.id,
+    p_cycle_id: cycle.id,
+    p_max_per_cycle: MAX_THOUGHTS_PER_CYCLE,
+    p_max_per_hour: MAX_THOUGHTS_PER_HOUR,
+    p_cooldown_seconds: POST_COOLDOWN_SECONDS,
+  })
 
-  const { data: recentRows, error: limitError } = await admin
-    .from('thoughts')
-    .select('cycle_id, created_at')
-    .eq('author_id', user.id)
-    .or(`cycle_id.eq.${cycle.id},created_at.gte.${oneHourAgoIso}`)
-    .order('created_at', { ascending: false })
-    .limit(20)
-
-  if (limitError) {
-    console.error('RATE LIMIT QUERY ERROR:', limitError)
+  if (slotError || !slotData) {
+    console.error('[kyt] Rate limit RPC error:', slotError)
     return NextResponse.json({ error: 'Could not verify post limit.' }, { status: 500 })
   }
 
-  const rows = recentRows ?? []
-  const cycleCount = rows.filter((r) => r.cycle_id === cycle.id).length
+  const slot = slotData as RateLimitSlotResult
+  const remainingInCycle =
+    typeof slot.remaining_in_cycle === 'number' ? slot.remaining_in_cycle : 0
 
-  if (cycleCount >= MAX_THOUGHTS_PER_CYCLE) {
-    return NextResponse.json(
-      {
-        error: `You reached the ${MAX_THOUGHTS_PER_CYCLE}-thought limit for this cycle. Fresh slate at 00:00 UTC.`,
-        remainingInCycle: 0,
-      },
-      { status: 429 }
-    )
-  }
-
-  const mostRecent = rows[0]
-  if (mostRecent) {
-    const elapsedMs = now - new Date(mostRecent.created_at).getTime()
-    const cooldownMs = POST_COOLDOWN_SECONDS * 1000
-    if (elapsedMs < cooldownMs) {
-      const waitSecs = Math.max(1, Math.ceil((cooldownMs - elapsedMs) / 1000))
+  if (!slot.allowed) {
+    if (slot.reason === 'cycle_limit') {
       return NextResponse.json(
         {
-          error: `Slow down — wait ${waitSecs}s before posting again.`,
-          remainingInCycle: Math.max(0, MAX_THOUGHTS_PER_CYCLE - cycleCount),
+          error: `You reached the ${MAX_THOUGHTS_PER_CYCLE}-thought limit for this cycle. Fresh slate at 00:00 UTC.`,
+          remainingInCycle: 0,
         },
         { status: 429 }
       )
     }
-  }
 
-  const lastHourRows = rows.filter(
-    (r) => new Date(r.created_at).getTime() >= oneHourAgoMs
-  )
-  if (lastHourRows.length >= MAX_THOUGHTS_PER_HOUR) {
-    const oldestInWindow = lastHourRows[MAX_THOUGHTS_PER_HOUR - 1]
-    const unlockMs = new Date(oldestInWindow.created_at).getTime() + 3_600_000
-    const waitMins = Math.max(1, Math.ceil((unlockMs - now) / 60_000))
+    if (slot.reason === 'cooldown') {
+      const waitSecs = Math.max(1, Math.ceil(slot.wait_seconds ?? POST_COOLDOWN_SECONDS))
+      return NextResponse.json(
+        {
+          error: `Slow down — wait ${waitSecs}s before posting again.`,
+          remainingInCycle,
+        },
+        { status: 429 }
+      )
+    }
+
+    const waitMins = Math.max(1, Math.ceil((slot.wait_seconds ?? 60) / 60))
     return NextResponse.json(
       {
         error: `Max ${MAX_THOUGHTS_PER_HOUR} thoughts per hour. Try again in ${waitMins}m.`,
-        remainingInCycle: Math.max(0, MAX_THOUGHTS_PER_CYCLE - cycleCount),
+        remainingInCycle,
       },
       { status: 429 }
     )
@@ -136,9 +148,9 @@ export async function POST(request: Request) {
   try {
     mod = await moderateText(content)
   } catch (err) {
-    console.error('Moderation error:', err)
+    console.error('[kyt] Moderation error:', err)
     return NextResponse.json(
-      { error: 'Safety check unavailable. Try again in a moment.' },
+      { error: 'Safety check unavailable. Try again in a moment.', remainingInCycle },
       { status: 503 }
     )
   }
@@ -150,7 +162,7 @@ export async function POST(request: Request) {
       content,
       result: mod,
     })
-    return NextResponse.json({ error: mod.reason }, { status: 422 })
+    return NextResponse.json({ error: mod.reason, remainingInCycle }, { status: 422 })
   }
 
   const isQuarantined = mod.decision === 'quarantine'
@@ -170,11 +182,9 @@ export async function POST(request: Request) {
     .single()
 
   if (error || !inserted) {
-    console.error('Insert thought error:', error)
+    console.error('[kyt] Insert thought error:', error)
     return NextResponse.json({ error: 'Could not publish thought.' }, { status: 500 })
   }
-
-  const remainingInCycle = Math.max(0, MAX_THOUGHTS_PER_CYCLE - (cycleCount + 1))
 
   if (isQuarantined) {
     await logModerationEvent({

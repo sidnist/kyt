@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { COMPOSER_SURFACES, FONTS } from '@/lib/surfaces'
 import { getUserUnlockStatus } from '@/lib/unlocks-server'
+import { isValidUuid, verifySameOriginRequest } from '@/lib/security'
 
 const BASE_SURFACES = new Set<string>(COMPOSER_SURFACES.map((s) => s.id))
 const ALLOWED_FONTS = new Set<string>(FONTS.map((f) => f.id))
@@ -27,26 +28,32 @@ export async function GET() {
       .maybeSingle(),
     admin
       .from('blocks')
-      .select('blocked_author_id, created_at')
+      .select('block_token, created_at')
       .eq('blocker_id', user.id)
       .order('created_at', { ascending: false }),
   ])
 
-  return NextResponse.json({
-    settings: {
-      default_surface: settings?.default_surface ?? 'obsidian',
-      default_font: settings?.default_font ?? 'clean',
-      sound_on: settings?.sound_on ?? true,
+  return NextResponse.json(
+    {
+      settings: {
+        default_surface: settings?.default_surface ?? 'obsidian',
+        default_font: settings?.default_font ?? 'clean',
+        sound_on: settings?.sound_on ?? true,
+      },
+      blocks: (blocks ?? []).map((b, idx) => ({
+        id: b.block_token,
+        label: `Blocked author #${idx + 1}`,
+        created_at: b.created_at,
+      })),
     },
-    blocks: (blocks ?? []).map((b, idx) => ({
-      blocked_author_id: b.blocked_author_id,
-      label: `Blocked author #${idx + 1}`,
-      created_at: b.created_at,
-    })),
-  })
+    { headers: { 'Cache-Control': 'no-store' } }
+  )
 }
 
 export async function PATCH(request: Request) {
+  const originError = verifySameOriginRequest(request)
+  if (originError) return originError
+
   const supabase = await createClient()
   const {
     data: { user },
@@ -96,7 +103,8 @@ export async function PATCH(request: Request) {
   )
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('[kyt] Failed to update user settings:', error)
+    return NextResponse.json({ error: 'Could not save preferences.' }, { status: 500 })
   }
 
   return NextResponse.json({
@@ -105,6 +113,9 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const originError = verifySameOriginRequest(request)
+  if (originError) return originError
+
   const supabase = await createClient()
   const {
     data: { user },
@@ -124,26 +135,27 @@ export async function DELETE(request: Request) {
       .eq('blocker_id', user.id)
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      console.error('[kyt] Failed to clear blocks:', error)
+      return NextResponse.json({ error: 'Could not unblock authors.' }, { status: 500 })
     }
     return NextResponse.json({ ok: true })
   }
 
-  const blockedAuthorId =
-    typeof body?.blockedAuthorId === 'string' ? body.blockedAuthorId : ''
+  const blockId = typeof body?.blockId === 'string' ? body.blockId.trim() : ''
 
-  if (!blockedAuthorId) {
-    return NextResponse.json({ error: 'Missing blockedAuthorId' }, { status: 400 })
+  if (!isValidUuid(blockId)) {
+    return NextResponse.json({ error: 'Invalid blockId' }, { status: 400 })
   }
 
   const { error } = await admin
     .from('blocks')
     .delete()
     .eq('blocker_id', user.id)
-    .eq('blocked_author_id', blockedAuthorId)
+    .eq('block_token', blockId)
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('[kyt] Failed to remove block:', error)
+    return NextResponse.json({ error: 'Could not unblock author.' }, { status: 500 })
   }
 
   return NextResponse.json({ ok: true })

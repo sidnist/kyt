@@ -1,5 +1,7 @@
 import { ImageResponse } from 'next/og'
+import { notFound } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
+import { isValidUuid } from '@/lib/security'
 
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
@@ -19,6 +21,9 @@ export default async function OgImage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
+  if (!isValidUuid(id)) {
+    notFound()
+  }
 
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -106,6 +111,11 @@ export default async function OgImage({
         </div>
       </div>
     ),
-    { ...size }
+    {
+      ...size,
+      headers: {
+        'Cache-Control': 'public, max-age=300, s-maxage=300, stale-while-revalidate=60',
+      },
+    }
   )
 }

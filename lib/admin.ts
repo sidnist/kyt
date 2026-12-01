@@ -16,7 +16,7 @@ export async function requireAdmin() {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (!user?.email) return null
+  if (!user?.email || !user.email_confirmed_at) return null
 
   const allowed = getAllowedAdminEmails()
   if (!allowed.has(user.email.toLowerCase())) {

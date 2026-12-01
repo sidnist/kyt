@@ -82,14 +82,17 @@ export default function ThoughtCard({
   async function handleDelete() {
     if (deleting) return
     setDeleting(true)
-    const supabase = createClient()
-    const { error } = await supabase.from('thoughts').delete().eq('id', thought.id)
-    setDeleting(false)
-
-    if (!error) {
-      setMenuOpen(false)
-      setConfirmDelete(false)
-      onDelete(thought.id)
+    try {
+      const res = await fetch(`/api/thoughts/${encodeURIComponent(thought.id)}`, {
+        method: 'DELETE',
+      })
+      if (res.ok) {
+        setMenuOpen(false)
+        setConfirmDelete(false)
+        onDelete(thought.id)
+      }
+    } finally {
+      setDeleting(false)
     }
   }
 

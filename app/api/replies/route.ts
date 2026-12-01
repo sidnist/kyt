@@ -1,12 +1,41 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { logModerationEvent, moderateText } from '@/lib/moderation'
+import {
+  checkUrlsAndPii,
+  logModerationEvent,
+  moderateText,
+  sanitizeUserText,
+} from '@/lib/moderation'
+import { isValidUuid, verifySameOriginRequest } from '@/lib/security'
+
+const REPLY_COOLDOWN_SECONDS = 5
+const MAX_REPLIES_PER_HOUR = 30
+
+type ReplySlotResult = {
+  allowed: boolean
+  reason?: 'cooldown' | 'hourly_limit'
+  wait_seconds?: number
+}
+
+type AtomicReplyResult = {
+  error?: string
+  reply?: {
+    id: string
+    thought_id: string
+    alias: string
+    content: string
+    created_at: string
+  }
+  reply_count?: number
+  thought_author_id?: string
+  is_shadowbanned?: boolean
+}
 
 export async function GET(request: Request) {
   const thoughtId = new URL(request.url).searchParams.get('thoughtId')
-  if (!thoughtId) {
-    return NextResponse.json({ error: 'Missing thoughtId' }, { status: 400 })
+  if (!isValidUuid(thoughtId)) {
+    return NextResponse.json({ error: 'Invalid thoughtId' }, { status: 400 })
   }
 
   const supabase = await createClient()
@@ -18,13 +47,20 @@ export async function GET(request: Request) {
     .limit(100)
 
   if (error) {
+    console.error('[kyt] Load replies error:', error)
     return NextResponse.json({ error: 'Could not load replies.' }, { status: 500 })
   }
 
-  return NextResponse.json({ replies: data ?? [] })
+  return NextResponse.json(
+    { replies: data ?? [] },
+    { headers: { 'Cache-Control': 'no-store' } }
+  )
 }
 
 export async function POST(request: Request) {
+  const originError = verifySameOriginRequest(request)
+  if (originError) return originError
+
   const supabase = await createClient()
   const {
     data: { user },
@@ -35,36 +71,30 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null)
-  const thoughtId = typeof body?.thoughtId === 'string' ? body.thoughtId : ''
-  const content = typeof body?.content === 'string' ? body.content.trim() : ''
+  const thoughtId = typeof body?.thoughtId === 'string' ? body.thoughtId.trim() : ''
+  const rawContent = typeof body?.content === 'string' ? body.content : ''
+  const content = sanitizeUserText(rawContent)
 
-  if (!thoughtId || content.length < 1 || content.length > 200) {
+  if (!isValidUuid(thoughtId) || content.length < 1 || content.length > 200) {
     return NextResponse.json(
       { error: 'Replies must be between 1 and 200 characters.' },
       { status: 400 }
     )
   }
 
-  const admin = createAdminClient()
-
-  const cutoff = new Date(Date.now() - 5_000).toISOString()
-  const { data: recent } = await admin
-    .from('replies')
-    .select('id')
-    .eq('author_id', user.id)
-    .gte('created_at', cutoff)
-    .limit(1)
-
-  if (recent && recent.length > 0) {
-    return NextResponse.json(
-      { error: 'Wait a few seconds before replying again.' },
-      { status: 429 }
-    )
+  // Deterministic local policy check (URLs / PII) runs before consuming a rate-limit slot
+  // or calling OpenAI.
+  const policyBlock = checkUrlsAndPii(content)
+  if (policyBlock) {
+    return NextResponse.json({ error: policyBlock.reason }, { status: 422 })
   }
 
+  const admin = createAdminClient()
+
+  // Verify target thought is live before consuming a rate limit slot or calling OpenAI
   const { data: thought } = await admin
     .from('thoughts')
-    .select('id, author_id, is_live, is_hidden')
+    .select('id, is_live, is_hidden')
     .eq('id', thoughtId)
     .maybeSingle()
 
@@ -72,11 +102,38 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'This thought is no longer live.' }, { status: 404 })
   }
 
+  // Atomic cooldown & hourly cap BEFORE calling OpenAI
+  const { data: slotData, error: slotError } = await admin.rpc('consume_reply_slot', {
+    p_user_id: user.id,
+    p_cooldown_seconds: REPLY_COOLDOWN_SECONDS,
+    p_max_per_hour: MAX_REPLIES_PER_HOUR,
+  })
+
+  if (slotError || !slotData) {
+    console.error('[kyt] Reply rate limit RPC error:', slotError)
+    return NextResponse.json({ error: 'Could not verify reply limit.' }, { status: 500 })
+  }
+
+  const slot = slotData as ReplySlotResult
+  if (!slot.allowed) {
+    if (slot.reason === 'hourly_limit') {
+      const waitMins = Math.max(1, Math.ceil((slot.wait_seconds ?? 60) / 60))
+      return NextResponse.json(
+        { error: `Reply limit reached. Try again in ${waitMins}m.` },
+        { status: 429 }
+      )
+    }
+    return NextResponse.json(
+      { error: 'Wait a few seconds before replying again.' },
+      { status: 429 }
+    )
+  }
+
   let mod
   try {
     mod = await moderateText(content)
   } catch (err) {
-    console.error('Reply moderation error:', err)
+    console.error('[kyt] Reply moderation error:', err)
     return NextResponse.json({ error: 'Safety check unavailable.' }, { status: 503 })
   }
 
@@ -91,50 +148,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: mod.reason }, { status: 422 })
   }
 
-  let alias = 'OP'
-  if (thought.author_id !== user.id) {
-    const { data: existing } = await admin
-      .from('replies')
-      .select('alias')
-      .eq('thought_id', thoughtId)
-      .eq('author_id', user.id)
-      .limit(1)
-      .maybeSingle()
-
-    if (existing?.alias) {
-      alias = existing.alias
-    } else {
-      const { data: allAliases } = await admin
-        .from('replies')
-        .select('alias')
-        .eq('thought_id', thoughtId)
-        .neq('alias', 'OP')
-
-      const maxNum = (allAliases ?? []).reduce((max, row) => {
-        const num = parseInt(row.alias.replace('#', ''), 10)
-        return Number.isNaN(num) ? max : Math.max(max, num)
-      }, 0)
-
-      alias = `#${String(maxNum + 1).padStart(2, '0')}`
-    }
-  }
-
   const isQuarantined = mod.decision === 'quarantine'
 
-  const { data: inserted, error } = await admin
-    .from('replies')
-    .insert({
-      thought_id: thoughtId,
-      author_id: user.id,
-      alias,
-      content,
-      is_hidden: isQuarantined,
-    })
-    .select('id, thought_id, alias, content, created_at')
-    .single()
+  // Atomic alias assignment + reply insert + non-shadowbanned reply_count update
+  const { data: createdData, error: createError } = await admin.rpc('create_reply_atomic', {
+    p_thought_id: thoughtId,
+    p_author_id: user.id,
+    p_content: content,
+    p_is_hidden: isQuarantined,
+  })
 
-  if (error || !inserted) {
+  if (createError || !createdData) {
+    console.error('[kyt] Create reply RPC error:', createError)
     return NextResponse.json({ error: 'Could not save reply.' }, { status: 500 })
+  }
+
+  const created = createdData as AtomicReplyResult
+  if (created.error === 'not_live' || !created.reply) {
+    return NextResponse.json({ error: 'This thought is no longer live.' }, { status: 404 })
   }
 
   if (isQuarantined) {
@@ -142,7 +173,7 @@ export async function POST(request: Request) {
       authorId: user.id,
       contentType: 'reply',
       thoughtId,
-      replyId: inserted.id,
+      replyId: created.reply.id,
       content,
       result: mod,
     })
@@ -155,41 +186,25 @@ export async function POST(request: Request) {
     )
   }
 
-  const { count } = await admin
-    .from('replies')
-    .select('id', { count: 'exact', head: true })
-    .eq('thought_id', thoughtId)
-    .eq('is_hidden', false)
-
-  const replyCount = count ?? 1
-  await admin
-    .from('thoughts')
-    .update({ reply_count: replyCount })
-    .eq('id', thoughtId)
-
   // Notify thought author if someone else replied (unless replier is shadowbanned)
-  if (thought.author_id !== user.id) {
-    const { data: flag } = await admin
-      .from('user_flags')
-      .select('is_shadowbanned')
-      .eq('user_id', user.id)
-      .maybeSingle()
-
-    if (!flag?.is_shadowbanned) {
-      await admin.from('notifications').insert({
-        user_id: thought.author_id,
-        type: 'reply',
-        thought_id: thoughtId,
-        title: `${alias} replied to your thought`,
-        body: content.slice(0, 120),
-      })
-    }
+  if (
+    created.thought_author_id &&
+    created.thought_author_id !== user.id &&
+    !created.is_shadowbanned
+  ) {
+    await admin.from('notifications').insert({
+      user_id: created.thought_author_id,
+      type: 'reply',
+      thought_id: thoughtId,
+      title: `${created.reply.alias} replied to your thought`,
+      body: content.slice(0, 120),
+    })
   }
 
   return NextResponse.json(
     {
-      reply: { ...inserted, is_mine: true },
-      reply_count: replyCount,
+      reply: { ...created.reply, is_mine: true },
+      reply_count: created.reply_count ?? 1,
     },
     { status: 201 }
   )

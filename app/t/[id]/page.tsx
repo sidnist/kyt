@@ -1,7 +1,9 @@
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { ArrowRight, Flame, Heart, MessageCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
+import { isValidUuid } from '@/lib/security'
 import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/surfaces'
 
 export const dynamic = 'force-dynamic'
@@ -12,6 +14,13 @@ export async function generateMetadata({
   params: Promise<{ id: string }>
 }): Promise<Metadata> {
   const { id } = await params
+  if (!isValidUuid(id)) {
+    return {
+      title: 'Not found — kyt',
+      description: 'Everything on kyt vanishes every 24 hours. Join the current cycle.',
+    }
+  }
+
   const supabase = await createClient()
   const { data: thought } = await supabase
     .from('public_thoughts')
@@ -39,6 +48,10 @@ export default async function SharedThoughtPage({
   params: Promise<{ id: string }>
 }) {
   const { id } = await params
+  if (!isValidUuid(id)) {
+    notFound()
+  }
+
   const supabase = await createClient()
 
   const { data: thought } = await supabase

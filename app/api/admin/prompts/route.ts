@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/admin'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { verifySameOriginRequest } from '@/lib/security'
 
 export async function POST(request: Request) {
+  const originError = verifySameOriginRequest(request)
+  if (originError) return originError
+
   const adminUser = await requireAdmin()
   if (!adminUser) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -15,6 +19,7 @@ export async function POST(request: Request) {
     .split(/\r?\n/)
     .map((line: string) => line.trim())
     .filter((line: string) => line.length >= 5 && line.length <= 200)
+    .slice(0, 100)
 
   if (lines.length === 0) {
     return NextResponse.json(
@@ -32,14 +37,17 @@ export async function POST(request: Request) {
     .select('id, prompt, sort_order, used_at')
 
   if (error) {
-    console.error('Insert prompts error:', error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('[kyt] Insert prompts error:', error)
+    return NextResponse.json({ error: 'Could not add prompts.' }, { status: 500 })
   }
 
   return NextResponse.json({ prompts: data ?? [] }, { status: 201 })
 }
 
 export async function PATCH(request: Request) {
+  const originError = verifySameOriginRequest(request)
+  if (originError) return originError
+
   const adminUser = await requireAdmin()
   if (!adminUser) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -72,7 +80,8 @@ export async function PATCH(request: Request) {
       .is('used_at', null)
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      console.error('[kyt] Pin prompt error:', error)
+      return NextResponse.json({ error: 'Could not pin prompt.' }, { status: 500 })
     }
 
     return NextResponse.json({ ok: true, sort_order: nextOrder })
@@ -82,6 +91,9 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const originError = verifySameOriginRequest(request, { requireJson: false })
+  if (originError) return originError
+
   const adminUser = await requireAdmin()
   if (!adminUser) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -101,7 +113,8 @@ export async function DELETE(request: Request) {
     .is('used_at', null)
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('[kyt] Delete prompt error:', error)
+    return NextResponse.json({ error: 'Could not delete prompt.' }, { status: 500 })
   }
 
   return NextResponse.json({ ok: true })

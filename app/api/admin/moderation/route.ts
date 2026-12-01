@@ -1,8 +1,16 @@
 import { NextResponse } from 'next/server'
 import { requireAdmin } from '@/lib/admin'
 import { createAdminClient } from '@/lib/supabase/admin'
+import {
+  computeIdentityHashes,
+  isValidUuid,
+  verifySameOriginRequest,
+} from '@/lib/security'
 
 export async function POST(request: Request) {
+  const originError = verifySameOriginRequest(request)
+  if (originError) return originError
+
   const adminUser = await requireAdmin()
   if (!adminUser) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -14,9 +22,9 @@ export async function POST(request: Request) {
   const nowIso = new Date().toISOString()
 
   if (action === 'approve_log') {
-    const logId = typeof body?.logId === 'string' ? body.logId : ''
-    if (!logId) {
-      return NextResponse.json({ error: 'Missing logId' }, { status: 400 })
+    const logId = typeof body?.logId === 'string' ? body.logId.trim() : ''
+    if (!isValidUuid(logId)) {
+      return NextResponse.json({ error: 'Invalid logId' }, { status: 400 })
     }
 
     const { data: log, error: fetchErr } = await admin
@@ -43,16 +51,9 @@ export async function POST(request: Request) {
         .eq('id', log.reply_id)
 
       if (log.thought_id) {
-        const { count } = await admin
-          .from('replies')
-          .select('id', { count: 'exact', head: true })
-          .eq('thought_id', log.thought_id)
-          .eq('is_hidden', false)
-
-        await admin
-          .from('thoughts')
-          .update({ reply_count: count ?? 0 })
-          .eq('id', log.thought_id)
+        await admin.rpc('recalculate_reply_count', {
+          p_thought_id: log.thought_id,
+        })
       }
     }
 
@@ -65,9 +66,9 @@ export async function POST(request: Request) {
   }
 
   if (action === 'dismiss_log') {
-    const logId = typeof body?.logId === 'string' ? body.logId : ''
-    if (!logId) {
-      return NextResponse.json({ error: 'Missing logId' }, { status: 400 })
+    const logId = typeof body?.logId === 'string' ? body.logId.trim() : ''
+    if (!isValidUuid(logId)) {
+      return NextResponse.json({ error: 'Invalid logId' }, { status: 400 })
     }
 
     await admin
@@ -79,10 +80,10 @@ export async function POST(request: Request) {
   }
 
   if (action === 'nuke_thought') {
-    const thoughtId = typeof body?.thoughtId === 'string' ? body.thoughtId : ''
-    const logId = typeof body?.logId === 'string' ? body.logId : null
-    if (!thoughtId) {
-      return NextResponse.json({ error: 'Missing thoughtId' }, { status: 400 })
+    const thoughtId = typeof body?.thoughtId === 'string' ? body.thoughtId.trim() : ''
+    const logId = typeof body?.logId === 'string' ? body.logId.trim() : null
+    if (!isValidUuid(thoughtId)) {
+      return NextResponse.json({ error: 'Invalid thoughtId' }, { status: 400 })
     }
 
     await admin
@@ -97,7 +98,7 @@ export async function POST(request: Request) {
       .eq('thought_id', thoughtId)
       .is('reviewed_at', null)
 
-    if (logId) {
+    if (logId && isValidUuid(logId)) {
       await admin
         .from('moderation_logs')
         .update({ reviewed_at: nowIso })
@@ -110,17 +111,18 @@ export async function POST(request: Request) {
       .eq('id', thoughtId)
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      console.error('[kyt] Admin nuke_thought error:', error)
+      return NextResponse.json({ error: 'Could not delete thought.' }, { status: 500 })
     }
 
     return NextResponse.json({ ok: true })
   }
 
   if (action === 'nuke_reply') {
-    const replyId = typeof body?.replyId === 'string' ? body.replyId : ''
-    const logId = typeof body?.logId === 'string' ? body.logId : null
-    if (!replyId) {
-      return NextResponse.json({ error: 'Missing replyId' }, { status: 400 })
+    const replyId = typeof body?.replyId === 'string' ? body.replyId.trim() : ''
+    const logId = typeof body?.logId === 'string' ? body.logId.trim() : null
+    if (!isValidUuid(replyId)) {
+      return NextResponse.json({ error: 'Invalid replyId' }, { status: 400 })
     }
 
     const { data: reply } = await admin
@@ -132,19 +134,12 @@ export async function POST(request: Request) {
     await admin.from('replies').delete().eq('id', replyId)
 
     if (reply?.thought_id) {
-      const { count } = await admin
-        .from('replies')
-        .select('id', { count: 'exact', head: true })
-        .eq('thought_id', reply.thought_id)
-        .eq('is_hidden', false)
-
-      await admin
-        .from('thoughts')
-        .update({ reply_count: count ?? 0 })
-        .eq('id', reply.thought_id)
+      await admin.rpc('recalculate_reply_count', {
+        p_thought_id: reply.thought_id,
+      })
     }
 
-    if (logId) {
+    if (logId && isValidUuid(logId)) {
       await admin
         .from('moderation_logs')
         .update({ reviewed_at: nowIso })
@@ -155,9 +150,9 @@ export async function POST(request: Request) {
   }
 
   if (action === 'resolve_report') {
-    const reportId = typeof body?.reportId === 'string' ? body.reportId : ''
-    if (!reportId) {
-      return NextResponse.json({ error: 'Missing reportId' }, { status: 400 })
+    const reportId = typeof body?.reportId === 'string' ? body.reportId.trim() : ''
+    if (!isValidUuid(reportId)) {
+      return NextResponse.json({ error: 'Invalid reportId' }, { status: 400 })
     }
 
     await admin
@@ -169,14 +164,14 @@ export async function POST(request: Request) {
   }
 
   if (action === 'shadowban') {
-    const userId = typeof body?.userId === 'string' ? body.userId : ''
+    const userId = typeof body?.userId === 'string' ? body.userId.trim() : ''
     const reason =
       typeof body?.reason === 'string' && body.reason.trim()
-        ? body.reason.trim()
+        ? body.reason.trim().slice(0, 200)
         : 'Admin shadowban'
 
-    if (!userId) {
-      return NextResponse.json({ error: 'Missing userId' }, { status: 400 })
+    if (!isValidUuid(userId)) {
+      return NextResponse.json({ error: 'Invalid userId' }, { status: 400 })
     }
 
     const { error } = await admin.from('user_flags').upsert(
@@ -190,16 +185,37 @@ export async function POST(request: Request) {
     )
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      console.error('[kyt] Admin shadowban error:', error)
+      return NextResponse.json({ error: 'Could not shadowban user.' }, { status: 500 })
+    }
+
+    // Persist salted identity hashes so deleting and recreating the account cannot evade the ban
+    try {
+      const { data: authData } = await admin.auth.admin.getUserById(userId)
+      if (authData?.user) {
+        const hashes = computeIdentityHashes(authData.user)
+        if (hashes.length > 0) {
+          await admin.from('banned_identities').upsert(
+            hashes.map((identity_hash) => ({
+              identity_hash,
+              reason,
+              updated_at: nowIso,
+            })),
+            { onConflict: 'identity_hash' }
+          )
+        }
+      }
+    } catch (err) {
+      console.error('[kyt] Failed to persist banned identity hash:', err)
     }
 
     return NextResponse.json({ ok: true })
   }
 
   if (action === 'unshadowban') {
-    const userId = typeof body?.userId === 'string' ? body.userId : ''
-    if (!userId) {
-      return NextResponse.json({ error: 'Missing userId' }, { status: 400 })
+    const userId = typeof body?.userId === 'string' ? body.userId.trim() : ''
+    if (!isValidUuid(userId)) {
+      return NextResponse.json({ error: 'Invalid userId' }, { status: 400 })
     }
 
     const { error } = await admin
@@ -208,7 +224,23 @@ export async function POST(request: Request) {
       .eq('user_id', userId)
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      console.error('[kyt] Admin unshadowban error:', error)
+      return NextResponse.json({ error: 'Could not unshadowban user.' }, { status: 500 })
+    }
+
+    try {
+      const { data: authData } = await admin.auth.admin.getUserById(userId)
+      if (authData?.user) {
+        const hashes = computeIdentityHashes(authData.user)
+        if (hashes.length > 0) {
+          await admin
+            .from('banned_identities')
+            .delete()
+            .in('identity_hash', hashes)
+        }
+      }
+    } catch (err) {
+      console.error('[kyt] Failed to clear banned identity hash:', err)
     }
 
     return NextResponse.json({ ok: true })

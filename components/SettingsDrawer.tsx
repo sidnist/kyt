@@ -19,7 +19,7 @@ import { getAvailableSurfaces } from '@/lib/unlocks'
 import type { UserSettings } from '@/lib/types'
 
 type BlockedEntry = {
-  blocked_author_id: string
+  id: string
   label: string
   created_at: string
 }
@@ -111,14 +111,14 @@ export default function SettingsDrawer({
     }
   }
 
-  async function handleUnblock(blockedAuthorId: string) {
+  async function handleUnblock(blockId: string) {
     const res = await fetch('/api/settings', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ blockedAuthorId }),
+      body: JSON.stringify({ blockId }),
     })
     if (res.ok) {
-      setBlocks((prev) => prev.filter((b) => b.blocked_author_id !== blockedAuthorId))
+      setBlocks((prev) => prev.filter((b) => b.id !== blockId))
       onUnblocked()
     }
   }
@@ -357,13 +357,13 @@ export default function SettingsDrawer({
                   <div className="space-y-2">
                     {blocks.map((b) => (
                       <div
-                        key={b.blocked_author_id}
+                        key={b.id}
                         className="flex items-center justify-between text-xs font-mono bg-[#111114] border border-zinc-800/80 rounded-xl px-3 py-2"
                       >
                         <span className="text-zinc-300">{b.label}</span>
                         <button
                           type="button"
-                          onClick={() => handleUnblock(b.blocked_author_id)}
+                          onClick={() => handleUnblock(b.id)}
                           className="text-[11px] text-zinc-400 hover:text-white cursor-pointer"
                         >
                           unblock

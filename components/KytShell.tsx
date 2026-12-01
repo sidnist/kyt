@@ -16,7 +16,6 @@ import { createClient } from '@/lib/supabase/client'
 import {
   FEED_FILTERS,
   FREQUENCY_MAP,
-  MAX_THOUGHTS_PER_CYCLE,
   type FeedFilter,
   type FrequencyId,
 } from '@/lib/frequencies'
@@ -275,14 +274,8 @@ export default function KytShell({
   }
 
   function handleVaultDelete(deletedId: string) {
-    const target = vaultThoughts.find((item) => item.id === deletedId)
     setVaultThoughts((prev) => prev.filter((item) => item.id !== deletedId))
     setThoughts((prev) => prev.filter((item) => item.id !== deletedId))
-    if (target?.is_live && remainingInCycle !== null) {
-      setRemainingInCycle((prev) =>
-        prev === null ? null : Math.min(MAX_THOUGHTS_PER_CYCLE, prev + 1)
-      )
-    }
   }
 
   const cycleLabel = `Cycle #${String(initialCycle?.cycle_number ?? 1).padStart(3, '0')}`

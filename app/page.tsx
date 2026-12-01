@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import KytShell from '@/components/KytShell'
 import { MAX_THOUGHTS_PER_CYCLE, type FrequencyId } from '@/lib/frequencies'
 import type { FontId, SurfaceId } from '@/lib/surfaces'
@@ -55,6 +56,7 @@ export default async function HomePage() {
           .select(
             'id, cycle_id, content, surface, font, frequency, echo_count, reply_count, is_live, created_at, cycles(cycle_number, prompt)'
           )
+          .eq('author_id', user.id)
           .order('created_at', { ascending: false })
           .limit(50)
       : Promise.resolve({ data: null }),
@@ -69,6 +71,7 @@ export default async function HomePage() {
       ? supabase
           .from('notifications')
           .select('id, type, thought_id, title, body, is_read, created_at')
+          .eq('user_id', user.id)
           .order('created_at', { ascending: false })
           .limit(30)
       : Promise.resolve({ data: null }),
@@ -100,10 +103,24 @@ export default async function HomePage() {
     }
   })
 
-  const usedThisCycle =
+  let usedThisCycle =
     user && cycle
       ? rawVault.filter((row) => row.cycle_id === cycle.id).length
       : 0
+
+  if (user && cycle) {
+    const admin = createAdminClient()
+    const { count, error: rlError } = await admin
+      .from('rate_limit_events')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .eq('action', 'thought')
+      .eq('cycle_id', cycle.id)
+
+    if (!rlError && typeof count === 'number') {
+      usedThisCycle = Math.max(usedThisCycle, count)
+    }
+  }
 
   const initialRemainingInCycle = user
     ? Math.max(0, MAX_THOUGHTS_PER_CYCLE - usedThisCycle)

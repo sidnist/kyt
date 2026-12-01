@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react'
 import { Heart, Lock, MessageCircle, Trash2, Trophy } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
 import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/surfaces'
 import { FREQUENCY_MAP, type FrequencyId } from '@/lib/frequencies'
 import type { Survivor, VaultThought } from '@/lib/types'
@@ -40,13 +39,16 @@ export default function VaultView({
 
   async function handleDelete(thoughtId: string) {
     setDeletingId(thoughtId)
-    const supabase = createClient()
-    const { error } = await supabase.from('thoughts').delete().eq('id', thoughtId)
-    setDeletingId(null)
-    setConfirmId(null)
-
-    if (!error) {
-      onDeleted(thoughtId)
+    try {
+      const res = await fetch(`/api/thoughts/${encodeURIComponent(thoughtId)}`, {
+        method: 'DELETE',
+      })
+      if (res.ok) {
+        onDeleted(thoughtId)
+      }
+    } finally {
+      setDeletingId(null)
+      setConfirmId(null)
     }
   }
 

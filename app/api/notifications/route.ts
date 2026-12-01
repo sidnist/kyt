@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { verifySameOriginRequest } from '@/lib/security'
 
 export async function GET() {
   const supabase = await createClient()
@@ -14,17 +16,25 @@ export async function GET() {
   const { data, error } = await supabase
     .from('notifications')
     .select('id, type, thought_id, title, body, is_read, created_at')
+    .eq('user_id', user.id)
     .order('created_at', { ascending: false })
     .limit(30)
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('[kyt] Load notifications error:', error)
+    return NextResponse.json({ error: 'Could not load notifications.' }, { status: 500 })
   }
 
-  return NextResponse.json({ notifications: data ?? [] })
+  return NextResponse.json(
+    { notifications: data ?? [] },
+    { headers: { 'Cache-Control': 'no-store' } }
+  )
 }
 
-export async function PATCH() {
+export async function PATCH(request: Request) {
+  const originError = verifySameOriginRequest(request, { requireJson: false })
+  if (originError) return originError
+
   const supabase = await createClient()
   const {
     data: { user },
@@ -34,14 +44,18 @@ export async function PATCH() {
     return NextResponse.json({ error: 'Sign in required' }, { status: 401 })
   }
 
-  const { error } = await supabase
+  // Use admin client strictly scoped to user_id and is_read only,
+  // so clients have no direct UPDATE privilege on notifications (prevents forging type='survivor').
+  const admin = createAdminClient()
+  const { error } = await admin
     .from('notifications')
     .update({ is_read: true })
     .eq('user_id', user.id)
     .eq('is_read', false)
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error('[kyt] Mark notifications read error:', error)
+    return NextResponse.json({ error: 'Could not update notifications.' }, { status: 500 })
   }
 
   return NextResponse.json({ ok: true })

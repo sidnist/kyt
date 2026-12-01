@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { verifySameOriginRequest } from '@/lib/security'
 
 export async function GET() {
   const supabase = await createClient()
@@ -17,10 +18,12 @@ export async function GET() {
     .select(
       'id, content, surface, font, frequency, echo_count, reply_count, is_live, created_at, cycles(cycle_number, prompt)'
     )
+    .eq('author_id', user.id)
     .order('created_at', { ascending: false })
     .limit(500)
 
   if (error) {
+    console.error('[kyt] Vault export error:', error)
     return NextResponse.json({ error: 'Could not export vault.' }, { status: 500 })
   }
 
@@ -54,11 +57,16 @@ export async function GET() {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Content-Disposition': `attachment; filename="kyt-vault-${dateStamp}.json"`,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
     },
   })
 }
 
 export async function DELETE(request: Request) {
+  const originError = verifySameOriginRequest(request)
+  if (originError) return originError
+
   const supabase = await createClient()
   const {
     data: { user },
@@ -83,7 +91,7 @@ export async function DELETE(request: Request) {
 
   const { error } = await admin.auth.admin.deleteUser(user.id)
   if (error) {
-    console.error('Delete account error:', error)
+    console.error('[kyt] Delete account error:', error)
     return NextResponse.json({ error: 'Could not delete account.' }, { status: 500 })
   }
 
