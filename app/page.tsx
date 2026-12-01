@@ -4,6 +4,7 @@ import KytShell from '@/components/KytShell'
 import { MAX_THOUGHTS_PER_CYCLE, type FrequencyId } from '@/lib/frequencies'
 import type { FontId, SurfaceId } from '@/lib/surfaces'
 import { getUserUnlockStatus } from '@/lib/unlocks-server'
+import { isAdminUser } from '@/lib/admin'
 import type {
   ActivityItem,
   PublicThought,
@@ -132,6 +133,8 @@ export default async function HomePage() {
     sound_on: settingsResult.data?.sound_on ?? true,
   }
 
+  const isAdmin = isAdminUser(user)
+
   return (
     <KytShell
       initialCycle={cycle}
@@ -145,6 +148,7 @@ export default async function HomePage() {
       isFoundingCohort={unlockStatus.isFoundingCohort}
       userEmail={user?.email ?? null}
       isSignedIn={Boolean(user)}
+      isAdmin={isAdmin}
     />
   )
 }

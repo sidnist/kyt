@@ -10,16 +10,20 @@ function getAllowedAdminEmails(): Set<string> {
   )
 }
 
+export function isAdminUser(
+  user: { email?: string | null; email_confirmed_at?: string | null } | null | undefined
+): boolean {
+  if (!user?.email || !user.email_confirmed_at) return false
+  return getAllowedAdminEmails().has(user.email.toLowerCase())
+}
+
 export async function requireAdmin() {
   const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
-  if (!user?.email || !user.email_confirmed_at) return null
-
-  const allowed = getAllowedAdminEmails()
-  if (!allowed.has(user.email.toLowerCase())) {
+  if (!isAdminUser(user)) {
     return null
   }
 

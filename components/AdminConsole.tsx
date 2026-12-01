@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   AlertTriangle,
@@ -199,13 +198,13 @@ export default function AdminConsole({
       {/* Header */}
       <header className="sticky top-0 z-30 bg-[#09090B]/95 backdrop-blur-md border-b border-zinc-900 px-4 lg:px-8 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link
+          <a
             href="/"
             className="p-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition"
             aria-label="Back to kyt"
           >
             <ArrowLeft className="w-4 h-4" />
-          </Link>
+          </a>
           <div>
             <div className="flex items-center gap-1.5 font-mono text-sm font-semibold">
               <Shield className="w-3.5 h-3.5 text-emerald-400" />
