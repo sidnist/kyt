@@ -50,7 +50,9 @@ export default async function SharedThoughtPage({
   if (!thought) {
     return (
       <main className="flex-1 w-full max-w-md mx-auto px-5 py-12 flex flex-col justify-between">
-        <div className="font-mono font-bold tracking-tighter text-lg">kyt</div>
+        <Link href="/" className="inline-block w-fit">
+          <img src="/logo.svg" alt="kyt" className="w-8 h-8 rounded-lg" />
+        </Link>
 
         <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950 p-8 text-center space-y-4">
           <Flame className="w-6 h-6 mx-auto text-amber-400" />
@@ -82,8 +84,8 @@ export default async function SharedThoughtPage({
   return (
     <main className="flex-1 w-full max-w-md mx-auto px-5 py-8 flex flex-col justify-between">
       <div className="flex items-center justify-between">
-        <Link href="/" className="font-mono font-bold tracking-tighter text-lg">
-          kyt
+        <Link href="/">
+          <img src="/logo.svg" alt="kyt" className="w-8 h-8 rounded-lg" />
         </Link>
         <span className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400">
           live · wipes at 00:00 UTC

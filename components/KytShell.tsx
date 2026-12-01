@@ -295,7 +295,7 @@ export default function KytShell({
         <div className="space-y-6">
           {/* Brand + Wipe Countdown */}
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono font-bold tracking-tighter text-2xl">kyt</span>
+            <img src="/logo.svg" alt="kyt" className="w-9 h-9 rounded-lg" />
             <span
               className={`text-[11px] font-mono px-2.5 py-1 rounded-full border ${
                 isFinalHour
@@ -414,7 +414,7 @@ export default function KytShell({
         {/* Mobile & Tablet Header */}
         <header className="lg:hidden sticky top-0 z-30 bg-[#09090B]/90 backdrop-blur-md border-b border-zinc-900 px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="font-mono font-bold tracking-tighter text-lg">kyt</span>
+            <img src="/logo.svg" alt="kyt" className="w-7 h-7 rounded-md" />
             <span
               className={`text-[11px] font-mono px-2 py-0.5 rounded-full border ${
                 isFinalHour
