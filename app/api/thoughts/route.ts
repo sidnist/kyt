@@ -9,6 +9,7 @@ import {
 } from '@/lib/moderation'
 import { verifySameOriginRequest } from '@/lib/security'
 import { COMPOSER_SURFACES, FONTS, type SurfaceId } from '@/lib/surfaces'
+import { isRareSurfaceId } from '@/lib/unlocks'
 import { getUserUnlockStatus } from '@/lib/unlocks-server'
 import {
   FREQUENCIES,
@@ -46,11 +47,13 @@ export async function POST(request: Request) {
   const rawContent = typeof body?.content === 'string' ? body.content : ''
   const content = sanitizeUserText(rawContent)
 
-  let surface: SurfaceId = BASE_SURFACES.has(body?.surface) ? body.surface : 'obsidian'
-  if (body?.surface === 'newsprint') {
-    const { newsprintUnlocked } = await getUserUnlockStatus(user.id)
-    if (newsprintUnlocked) {
-      surface = 'newsprint'
+  let surface: SurfaceId = 'obsidian'
+  if (typeof body?.surface === 'string' && BASE_SURFACES.has(body.surface)) {
+    surface = body.surface as SurfaceId
+  } else if (isRareSurfaceId(body?.surface)) {
+    const { unlockedSurfaces } = await getUserUnlockStatus(user.id)
+    if (unlockedSurfaces.includes(body.surface)) {
+      surface = body.surface
     }
   }
 

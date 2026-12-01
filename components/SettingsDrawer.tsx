@@ -5,7 +5,10 @@ import { AnimatePresence, motion } from 'framer-motion'
 import {
   Award,
   Ban,
+  Check,
+  ChevronDown,
   Download,
+  Lock,
   LogOut,
   Settings,
   Trash2,
@@ -15,7 +18,11 @@ import {
   X,
 } from 'lucide-react'
 import { FONTS, type FontId, type SurfaceId } from '@/lib/surfaces'
-import { getAvailableSurfaces } from '@/lib/unlocks'
+import {
+  RARE_SKINS,
+  getAvailableSurfaces,
+  type UnlockStatus,
+} from '@/lib/unlocks'
 import type { UserSettings } from '@/lib/types'
 
 type BlockedEntry = {
@@ -28,9 +35,7 @@ export default function SettingsDrawer({
   open,
   userEmail,
   settings,
-  newsprintUnlocked,
-  isFoundingCohort,
-  survivorWinCount,
+  unlockStatus,
   onClose,
   onSettingsChange,
   onSignOut,
@@ -40,9 +45,7 @@ export default function SettingsDrawer({
   open: boolean
   userEmail: string | null
   settings: UserSettings
-  newsprintUnlocked: boolean
-  isFoundingCohort: boolean
-  survivorWinCount: number
+  unlockStatus: UnlockStatus
   onClose: () => void
   onSettingsChange: (next: UserSettings) => void
   onSignOut: () => void
@@ -50,10 +53,15 @@ export default function SettingsDrawer({
   onAccountDeleted: () => void
 }) {
   const surfaces = useMemo(
-    () => getAvailableSurfaces(newsprintUnlocked),
-    [newsprintUnlocked]
+    () => getAvailableSurfaces(unlockStatus.unlockedSurfaces),
+    [unlockStatus.unlockedSurfaces]
+  )
+  const unlockedSet = useMemo(
+    () => new Set<SurfaceId>(unlockStatus.unlockedSurfaces),
+    [unlockStatus.unlockedSurfaces]
   )
 
+  const [showRareSkins, setShowRareSkins] = useState(false)
   const [blocks, setBlocks] = useState<BlockedEntry[]>([])
   const [loadingBlocks, setLoadingBlocks] = useState(false)
   const [savingPreset, setSavingPreset] = useState(false)
@@ -64,6 +72,7 @@ export default function SettingsDrawer({
 
   useEffect(() => {
     if (!open) {
+      setShowRareSkins(false)
       setShowDeleteBox(false)
       setDeleteInput('')
       setError(null)
@@ -159,6 +168,8 @@ export default function SettingsDrawer({
     }
   }
 
+  const unlockedCount = unlockStatus.unlockedSurfaces.length
+
   return (
     <AnimatePresence>
       {open && (
@@ -209,18 +220,18 @@ export default function SettingsDrawer({
                 <p className="font-mono text-xs text-zinc-200 truncate">
                   {userEmail ?? 'Signed in with Google'}
                 </p>
-                {(isFoundingCohort || survivorWinCount > 0) && (
+                {(unlockStatus.isFoundingCohort || unlockStatus.survivorWins > 0) && (
                   <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    {isFoundingCohort && (
+                    {unlockStatus.isFoundingCohort && (
                       <span className="inline-flex items-center gap-1.5 font-mono text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-200 border border-zinc-700">
                         <Award className="w-3 h-3" />
                         Founding Cohort
                       </span>
                     )}
-                    {survivorWinCount > 0 && (
+                    {unlockStatus.survivorWins > 0 && (
                       <span className="inline-flex items-center gap-1.5 font-mono text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
                         <Trophy className="w-3 h-3" />
-                        Cycle Survivor x{survivorWinCount}
+                        Cycle Survivor x{unlockStatus.survivorWins}
                       </span>
                     )}
                   </div>
@@ -233,11 +244,6 @@ export default function SettingsDrawer({
                   <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
                     Default Card Preset
                   </p>
-                  {newsprintUnlocked && (
-                    <span className="font-mono text-[10px] text-zinc-400">
-                      Newsprint unlocked
-                    </span>
-                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -258,11 +264,101 @@ export default function SettingsDrawer({
                   ))}
                 </div>
 
-                {!newsprintUnlocked && (
-                  <p className="font-mono text-[10px] text-zinc-500">
-                    Win a Cycle Survivor to unlock the Newsprint card surface.
-                  </p>
-                )}
+                {/* Tucked-away Rare Skins Disclosure */}
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowRareSkins((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 font-mono text-[11px] text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
+                  >
+                    <Lock className="w-3 h-3 text-zinc-500" />
+                    <span>
+                      Rare skins · {unlockedCount}/{RARE_SKINS.length} unlocked
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-zinc-500 transition-transform duration-150 ${
+                        showRareSkins ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {showRareSkins && (
+                    <div className="rounded-2xl bg-zinc-950 border border-zinc-800/80 p-2 space-y-1.5">
+                      {RARE_SKINS.map((skin) => {
+                        const unlocked = unlockedSet.has(skin.id)
+                        const isSelected = settings.default_surface === skin.id
+
+                        if (unlocked) {
+                          return (
+                            <button
+                              key={skin.id}
+                              type="button"
+                              onClick={() =>
+                                updateSettings({ default_surface: skin.id })
+                              }
+                              className={`w-full text-left flex items-start justify-between gap-3 rounded-xl px-2.5 py-2 border transition cursor-pointer ${
+                                isSelected
+                                  ? 'bg-zinc-900 border-zinc-700'
+                                  : 'bg-[#111114] border-zinc-800/70 hover:border-zinc-700'
+                              }`}
+                            >
+                              <div className="flex items-start gap-2.5 min-w-0">
+                                <span
+                                  className={`mt-0.5 w-7 h-7 rounded-lg border shrink-0 ${skin.swatch}`}
+                                />
+                                <div className="min-w-0 space-y-0.5">
+                                  <p className="text-xs font-medium text-zinc-100">
+                                    {skin.label}
+                                  </p>
+                                  <p className="font-mono text-[10px] text-zinc-400 leading-snug">
+                                    {skin.milestone} · {skin.description}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <span
+                                className={`mt-0.5 shrink-0 whitespace-nowrap inline-flex items-center gap-1 font-mono text-[10px] uppercase px-2 py-0.5 rounded-full border ${
+                                  isSelected
+                                    ? 'bg-zinc-100 text-black border-zinc-100 font-semibold'
+                                    : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                }`}
+                              >
+                                {isSelected && <Check className="w-2.5 h-2.5" />}
+                                {isSelected ? 'Default' : 'Unlocked'}
+                              </span>
+                            </button>
+                          )
+                        }
+
+                        return (
+                          <div
+                            key={skin.id}
+                            className="flex items-start justify-between gap-3 rounded-xl px-2.5 py-2 bg-[#0B0B0E] border border-zinc-900 opacity-80"
+                          >
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <span
+                                className={`mt-0.5 w-7 h-7 rounded-lg border shrink-0 ${skin.swatch}`}
+                              />
+                              <div className="min-w-0 space-y-0.5">
+                                <p className="text-xs font-medium text-zinc-300">
+                                  {skin.label}
+                                </p>
+                                <p className="font-mono text-[10px] text-zinc-500 leading-snug">
+                                  {skin.milestone} · {skin.description}
+                                </p>
+                              </div>
+                            </div>
+
+                            <span className="mt-0.5 shrink-0 whitespace-nowrap inline-flex items-center gap-1 font-mono text-[10px] text-zinc-500">
+                              <Lock className="w-3 h-3 shrink-0" />
+                              {skin.formatProgress(unlockStatus)}
+                            </span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
 
                 <div className="flex items-center gap-1.5">
                   {FONTS.map((f) => (

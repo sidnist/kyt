@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import KytShell from '@/components/KytShell'
 import { MAX_THOUGHTS_PER_CYCLE, type FrequencyId } from '@/lib/frequencies'
 import type { FontId, SurfaceId } from '@/lib/surfaces'
+import { EMPTY_UNLOCK_STATUS } from '@/lib/unlocks'
 import { getUserUnlockStatus } from '@/lib/unlocks-server'
 import { isAdminUser } from '@/lib/admin'
 import type {
@@ -82,11 +83,7 @@ export default async function HomePage({
       : Promise.resolve({ data: null }),
     user
       ? getUserUnlockStatus(user.id)
-      : Promise.resolve({
-          newsprintUnlocked: false,
-          isFoundingCohort: false,
-          isSurvivorWinner: false,
-        }),
+      : Promise.resolve(EMPTY_UNLOCK_STATUS),
   ])
 
   const rawVault = vaultResult.data ?? []
@@ -161,8 +158,7 @@ export default async function HomePage({
       initialRemainingInCycle={initialRemainingInCycle}
       initialSettings={initialSettings}
       initialActivity={(notificationsResult.data ?? []) as ActivityItem[]}
-      newsprintUnlocked={unlockStatus.newsprintUnlocked}
-      isFoundingCohort={unlockStatus.isFoundingCohort}
+      unlockStatus={unlockStatus}
       userEmail={user?.email ?? null}
       isSignedIn={Boolean(user)}
       isAdmin={isAdmin}

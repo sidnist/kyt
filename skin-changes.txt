@@ -1,0 +1,1816 @@
+diff --git a/app/api/settings/route.ts b/app/api/settings/route.ts
+index aec15f8..b4cc60b 100644
+--- a/app/api/settings/route.ts
++++ b/app/api/settings/route.ts
+@@ -1,7 +1,8 @@
+ import { NextResponse } from 'next/server'
+ import { createClient } from '@/lib/supabase/server'
+ import { createAdminClient } from '@/lib/supabase/admin'
+-import { COMPOSER_SURFACES, FONTS } from '@/lib/surfaces'
++import { COMPOSER_SURFACES, FONTS, type SurfaceId } from '@/lib/surfaces'
++import { isRareSurfaceId } from '@/lib/unlocks'
+ import { getUserUnlockStatus } from '@/lib/unlocks-server'
+ import { isValidUuid, verifySameOriginRequest } from '@/lib/security'
+ 
+@@ -72,14 +73,17 @@ export async function PATCH(request: Request) {
+     .eq('user_id', user.id)
+     .maybeSingle()
+ 
+-  let default_surface = existing?.default_surface ?? 'obsidian'
+-  if (BASE_SURFACES.has(body?.default_surface)) {
++  const { unlockedSurfaces } = await getUserUnlockStatus(user.id)
++  const isAllowedSurface = (val: unknown): val is SurfaceId =>
++    typeof val === 'string' &&
++    (BASE_SURFACES.has(val) || (isRareSurfaceId(val) && unlockedSurfaces.includes(val)))
++
++  let default_surface: SurfaceId = isAllowedSurface(existing?.default_surface)
++    ? existing.default_surface
++    : 'obsidian'
++
++  if (isAllowedSurface(body?.default_surface)) {
+     default_surface = body.default_surface
+-  } else if (body?.default_surface === 'newsprint') {
+-    const { newsprintUnlocked } = await getUserUnlockStatus(user.id)
+-    if (newsprintUnlocked) {
+-      default_surface = 'newsprint'
+-    }
+   }
+ 
+   const default_font = ALLOWED_FONTS.has(body?.default_font)
+diff --git a/app/api/thoughts/route.ts b/app/api/thoughts/route.ts
+index b1be703..c092564 100644
+--- a/app/api/thoughts/route.ts
++++ b/app/api/thoughts/route.ts
+@@ -9,6 +9,7 @@ import {
+ } from '@/lib/moderation'
+ import { verifySameOriginRequest } from '@/lib/security'
+ import { COMPOSER_SURFACES, FONTS, type SurfaceId } from '@/lib/surfaces'
++import { isRareSurfaceId } from '@/lib/unlocks'
+ import { getUserUnlockStatus } from '@/lib/unlocks-server'
+ import {
+   FREQUENCIES,
+@@ -46,11 +47,13 @@ export async function POST(request: Request) {
+   const rawContent = typeof body?.content === 'string' ? body.content : ''
+   const content = sanitizeUserText(rawContent)
+ 
+-  let surface: SurfaceId = BASE_SURFACES.has(body?.surface) ? body.surface : 'obsidian'
+-  if (body?.surface === 'newsprint') {
+-    const { newsprintUnlocked } = await getUserUnlockStatus(user.id)
+-    if (newsprintUnlocked) {
+-      surface = 'newsprint'
++  let surface: SurfaceId = 'obsidian'
++  if (typeof body?.surface === 'string' && BASE_SURFACES.has(body.surface)) {
++    surface = body.surface as SurfaceId
++  } else if (isRareSurfaceId(body?.surface)) {
++    const { unlockedSurfaces } = await getUserUnlockStatus(user.id)
++    if (unlockedSurfaces.includes(body.surface)) {
++      surface = body.surface
+     }
+   }
+ 
+diff --git a/app/globals.css b/app/globals.css
+index 5acaccf..beff770 100644
+--- a/app/globals.css
++++ b/app/globals.css
+@@ -11,4 +11,83 @@ body {
+   background-color: #050507;
+   color: #f4f4f5;
+   -webkit-font-smoothing: antialiased;
+-}
+\ No newline at end of file
++}
++
++/* Rare unlockable card surface textures */
++.surface-newsprint {
++  background-color: #f3efe6;
++  background-image:
++    radial-gradient(rgba(24, 24, 27, 0.045) 1px, transparent 0),
++    linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(214, 204, 184, 0.2));
++  background-size: 16px 16px, 100% 100%;
++}
++
++.surface-gilded {
++  background-color: #0e0c09;
++  background-image:
++    radial-gradient(120% 80% at 100% 0%, rgba(245, 158, 11, 0.16), transparent 55%),
++    linear-gradient(135deg, rgba(251, 191, 36, 0.08) 0%, rgba(14, 12, 9, 0) 45%, rgba(217, 119, 6, 0.08) 100%);
++  box-shadow:
++    inset 0 1px 0 rgba(253, 230, 138, 0.25),
++    0 0 28px -14px rgba(245, 158, 11, 0.35);
++}
++
++.surface-ember {
++  background-color: #130b08;
++  background-image:
++    radial-gradient(95% 90% at 95% 100%, rgba(249, 115, 22, 0.22), transparent 60%),
++    radial-gradient(70% 60% at 0% 0%, rgba(234, 88, 12, 0.1), transparent 55%);
++  box-shadow: inset 0 1px 0 rgba(251, 146, 60, 0.22);
++}
++
++.surface-blueprint {
++  background-color: #0a2240;
++  background-image:
++    linear-gradient(rgba(147, 197, 253, 0.11) 1px, transparent 1px),
++    linear-gradient(90deg, rgba(147, 197, 253, 0.11) 1px, transparent 1px),
++    linear-gradient(rgba(147, 197, 253, 0.045) 1px, transparent 1px),
++    linear-gradient(90deg, rgba(147, 197, 253, 0.045) 1px, transparent 1px);
++  background-size: 80px 80px, 80px 80px, 20px 20px, 20px 20px;
++  box-shadow: inset 0 0 0 1px rgba(186, 230, 253, 0.08);
++}
++
++.surface-static {
++  background-color: #0b0a14;
++  background-image:
++    repeating-linear-gradient(
++      0deg,
++      rgba(196, 181, 253, 0.045) 0px,
++      rgba(196, 181, 253, 0.045) 1px,
++      transparent 1px,
++      transparent 3px
++    ),
++    radial-gradient(90% 80% at 50% 0%, rgba(139, 92, 246, 0.18), transparent 65%);
++  box-shadow: inset 0 1px 0 rgba(196, 181, 253, 0.18);
++}
++
++.surface-kraft {
++  background-color: #d4bc9b;
++  background-image:
++    radial-gradient(rgba(68, 45, 22, 0.07) 1px, transparent 0),
++    radial-gradient(rgba(255, 248, 235, 0.18) 1px, transparent 0),
++    linear-gradient(160deg, rgba(255, 248, 235, 0.16), rgba(140, 102, 58, 0.14));
++  background-size: 14px 14px, 23px 23px, 100% 100%;
++  background-position: 0 0, 7px 9px, 0 0;
++  box-shadow: inset 0 1px 0 rgba(255, 248, 235, 0.35);
++}
++
++.surface-monolith {
++  background-color: #060608;
++  background-image:
++    linear-gradient(
++      125deg,
++      rgba(255, 255, 255, 0.09) 0%,
++      rgba(255, 255, 255, 0.015) 28%,
++      rgba(255, 255, 255, 0) 52%,
++      rgba(228, 228, 231, 0.07) 100%
++    );
++  box-shadow:
++    inset 0 1px 0 rgba(255, 255, 255, 0.24),
++    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
++    0 10px 30px -15px rgba(255, 255, 255, 0.12);
++}
+diff --git a/app/page.tsx b/app/page.tsx
+index 9a6da03..5589131 100644
+--- a/app/page.tsx
++++ b/app/page.tsx
+@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
+ import KytShell from '@/components/KytShell'
+ import { MAX_THOUGHTS_PER_CYCLE, type FrequencyId } from '@/lib/frequencies'
+ import type { FontId, SurfaceId } from '@/lib/surfaces'
++import { EMPTY_UNLOCK_STATUS } from '@/lib/unlocks'
+ import { getUserUnlockStatus } from '@/lib/unlocks-server'
+ import { isAdminUser } from '@/lib/admin'
+ import type {
+@@ -82,11 +83,7 @@ export default async function HomePage({
+       : Promise.resolve({ data: null }),
+     user
+       ? getUserUnlockStatus(user.id)
+-      : Promise.resolve({
+-          newsprintUnlocked: false,
+-          isFoundingCohort: false,
+-          isSurvivorWinner: false,
+-        }),
++      : Promise.resolve(EMPTY_UNLOCK_STATUS),
+   ])
+ 
+   const rawVault = vaultResult.data ?? []
+@@ -161,8 +158,7 @@ export default async function HomePage({
+       initialRemainingInCycle={initialRemainingInCycle}
+       initialSettings={initialSettings}
+       initialActivity={(notificationsResult.data ?? []) as ActivityItem[]}
+-      newsprintUnlocked={unlockStatus.newsprintUnlocked}
+-      isFoundingCohort={unlockStatus.isFoundingCohort}
++      unlockStatus={unlockStatus}
+       userEmail={user?.email ?? null}
+       isSignedIn={Boolean(user)}
+       isAdmin={isAdmin}
+diff --git a/app/t/[id]/opengraph-image.tsx b/app/t/[id]/opengraph-image.tsx
+index 5a7e997..f191350 100644
+--- a/app/t/[id]/opengraph-image.tsx
++++ b/app/t/[id]/opengraph-image.tsx
+@@ -2,17 +2,27 @@ import { ImageResponse } from 'next/og'
+ import { notFound } from 'next/navigation'
+ import { createClient } from '@supabase/supabase-js'
+ import { isValidUuid } from '@/lib/security'
++import type { SurfaceId } from '@/lib/surfaces'
+ 
+ export const size = { width: 1200, height: 630 }
+ export const contentType = 'image/png'
+ 
+-const OG_COLORS: Record<string, { card: string; border: string; text: string; muted: string }> = {
++const OG_COLORS: Record<
++  SurfaceId,
++  { card: string; border: string; text: string; muted: string }
++> = {
+   obsidian: { card: '#111114', border: '#27272A', text: '#F4F4F5', muted: '#71717A' },
+   receipt: { card: '#F4F1EA', border: '#D8D1C2', text: '#18181B', muted: '#71717A' },
+   sticky: { card: '#FEF08A', border: '#EAB308', text: '#18181B', muted: '#713F12' },
+   dusk: { card: '#161126', border: '#4F46E5', text: '#F4F4F5', muted: '#A5B4FC' },
+   terminal: { card: '#050D07', border: '#10B981', text: '#6EE7B7', muted: '#059669' },
+-  newsprint: { card: '#E7E5DF', border: '#A1A1AA', text: '#18181B', muted: '#52525B' },
++  newsprint: { card: '#F3EFE6', border: '#A8A29E', text: '#1C1917', muted: '#57534E' },
++  gilded: { card: '#0E0C09', border: '#D97706', text: '#FFFBEB', muted: '#FDE68A' },
++  ember: { card: '#130B08', border: '#F97316', text: '#FFF7ED', muted: '#FDBA74' },
++  blueprint: { card: '#0A2240', border: '#7DD3FC', text: '#F0F9FF', muted: '#BAE6FD' },
++  static: { card: '#0B0A14', border: '#A78BFA', text: '#F5F3FF', muted: '#C4B5FD' },
++  kraft: { card: '#D4BC9B', border: '#8C6A43', text: '#231A10', muted: '#5A432B' },
++  monolith: { card: '#060608', border: '#A1A1AA', text: '#FFFFFF', muted: '#A1A1AA' },
+ }
+ 
+ export default async function OgImage({
+@@ -36,7 +46,8 @@ export default async function OgImage({
+     .eq('id', id)
+     .maybeSingle()
+ 
+-  const theme = OG_COLORS[thought?.surface ?? 'obsidian'] ?? OG_COLORS.obsidian
++  const theme =
++    OG_COLORS[(thought?.surface ?? 'obsidian') as SurfaceId] ?? OG_COLORS.obsidian
+ 
+   return new ImageResponse(
+     (
+diff --git a/components/ComposerDrawer.tsx b/components/ComposerDrawer.tsx
+index 69a062a..2571353 100644
+--- a/components/ComposerDrawer.tsx
++++ b/components/ComposerDrawer.tsx
+@@ -2,7 +2,16 @@
+ 
+ import { useEffect, useMemo, useRef, useState } from 'react'
+ import { AnimatePresence, motion } from 'framer-motion'
+-import { Volume2, VolumeX, X, ArrowUp } from 'lucide-react'
++import {
++  ArrowLeft,
++  ArrowUp,
++  Check,
++  Lock,
++  Sparkles,
++  Volume2,
++  VolumeX,
++  X,
++} from 'lucide-react'
+ import {
+   FONTS,
+   FONT_CLASS,
+@@ -10,7 +19,11 @@ import {
+   type FontId,
+   type SurfaceId,
+ } from '@/lib/surfaces'
+-import { getAvailableSurfaces } from '@/lib/unlocks'
++import {
++  RARE_SKINS,
++  getAvailableSurfaces,
++  type UnlockStatus,
++} from '@/lib/unlocks'
+ import {
+   FREQUENCIES,
+   FREQUENCY_MAP,
+@@ -25,7 +38,7 @@ export default function ComposerDrawer({
+   defaultFrequency,
+   defaultSurface,
+   defaultFont,
+-  newsprintUnlocked,
++  unlockStatus,
+   soundOn,
+   remainingInCycle,
+   onClose,
+@@ -37,7 +50,7 @@ export default function ComposerDrawer({
+   defaultFrequency: FrequencyId
+   defaultSurface: SurfaceId
+   defaultFont: FontId
+-  newsprintUnlocked: boolean
++  unlockStatus: UnlockStatus
+   soundOn: boolean
+   remainingInCycle: number | null
+   onClose: () => void
+@@ -46,8 +59,12 @@ export default function ComposerDrawer({
+   onRemainingChange: (remaining: number) => void
+ }) {
+   const surfaces = useMemo(
+-    () => getAvailableSurfaces(newsprintUnlocked),
+-    [newsprintUnlocked]
++    () => getAvailableSurfaces(unlockStatus.unlockedSurfaces),
++    [unlockStatus.unlockedSurfaces]
++  )
++  const unlockedSet = useMemo(
++    () => new Set<SurfaceId>(unlockStatus.unlockedSurfaces),
++    [unlockStatus.unlockedSurfaces]
+   )
+ 
+   const [content, setContent] = useState('')
+@@ -57,6 +74,7 @@ export default function ComposerDrawer({
+     return idx >= 0 ? idx : 0
+   })
+   const [font, setFont] = useState<FontId>(defaultFont)
++  const [showSkinsMenu, setShowSkinsMenu] = useState(false)
+   const [submitting, setSubmitting] = useState(false)
+   const [error, setError] = useState<string | null>(null)
+   const [notice, setNotice] = useState<string | null>(null)
+@@ -70,19 +88,28 @@ export default function ComposerDrawer({
+       const idx = surfaces.findIndex((s) => s.id === defaultSurface)
+       setSurfaceIdx(idx >= 0 ? idx : 0)
+       setFont(defaultFont)
++      setShowSkinsMenu(false)
+       setError(null)
+       setNotice(null)
++    } else {
++      setShowSkinsMenu(false)
+     }
+   }, [open, defaultFrequency, defaultSurface, defaultFont, surfaces])
+ 
+   useEffect(() => {
+     if (!open) return
+     const onKeyDown = (e: KeyboardEvent) => {
+-      if (e.key === 'Escape') onClose()
++      if (e.key === 'Escape') {
++        if (showSkinsMenu) {
++          setShowSkinsMenu(false)
++        } else {
++          onClose()
++        }
++      }
+     }
+     window.addEventListener('keydown', onKeyDown)
+     return () => window.removeEventListener('keydown', onKeyDown)
+-  }, [open, onClose])
++  }, [open, showSkinsMenu, onClose])
+ 
+   const safeIdx = surfaceIdx >= 0 && surfaceIdx < surfaces.length ? surfaceIdx : 0
+   const currentSurface = surfaces[safeIdx]
+@@ -93,6 +120,7 @@ export default function ComposerDrawer({
+   const showQuietLimit =
+     remainingInCycle !== null && remainingInCycle <= LOW_ALLOWANCE_THRESHOLD
+   const isAtCycleLimit = remainingInCycle !== null && remainingInCycle <= 0
++  const unlockedCount = unlockStatus.unlockedSurfaces.length
+ 
+   function playClick(pitch = 720) {
+     if (!soundOn || typeof window === 'undefined') return
+@@ -125,6 +153,14 @@ export default function ComposerDrawer({
+     setSurfaceIdx((prev) => (prev + delta + surfaces.length) % surfaces.length)
+   }
+ 
++  function handleSelectRareSkin(skinId: SurfaceId) {
++    const idx = surfaces.findIndex((s) => s.id === skinId)
++    if (idx < 0) return
++    playClick(600)
++    setSurfaceIdx(idx)
++    setShowSkinsMenu(false)
++  }
++
+   async function handleSubmit() {
+     if (!content.trim() || submitting || isAtCycleLimit) return
+     setSubmitting(true)
+@@ -182,183 +218,310 @@ export default function ComposerDrawer({
+             onClick={(e) => e.stopPropagation()}
+             className="w-full max-w-[430px] md:max-w-lg bg-[#0E0E11] border-t md:border border-zinc-800 rounded-t-3xl md:rounded-3xl p-5 space-y-4 shadow-2xl"
+           >
+-            {/* Header */}
+-            <div className="flex items-center justify-between">
+-              <div className="flex items-center gap-2">
+-                <span className="font-mono text-xs uppercase tracking-widest text-zinc-400">
+-                  Key your thought
+-                </span>
+-                <button
+-                  type="button"
+-                  onClick={onToggleSound}
+-                  className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
+-                  aria-label="Toggle typing sound"
+-                >
+-                  {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+-                </button>
+-              </div>
+-
+-              <div className="flex items-center gap-2">
+-                {showQuietLimit && (
+-                  <span
+-                    className={`font-mono text-[11px] ${
+-                      remainingInCycle <= 1 ? 'text-amber-400' : 'text-zinc-400'
+-                    }`}
++            {showSkinsMenu ? (
++              /* Tucked-away Rare Skins Sub-View */
++              <div className="space-y-3.5">
++                <div className="flex items-center justify-between">
++                  <button
++                    type="button"
++                    onClick={() => {
++                      playClick(540)
++                      setShowSkinsMenu(false)
++                    }}
++                    className="inline-flex items-center gap-1.5 font-mono text-xs text-zinc-300 hover:text-white transition cursor-pointer"
+                   >
+-                    {remainingInCycle} left until wipe
++                    <ArrowLeft className="w-3.5 h-3.5" />
++                    back
++                  </button>
++
++                  <span className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
++                    Rare Skins · {unlockedCount}/{RARE_SKINS.length}
+                   </span>
+-                )}
+-                <button
+-                  type="button"
+-                  onClick={onClose}
+-                  className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
+-                  aria-label="Close composer"
+-                >
+-                  <X className="w-4 h-4" />
+-                </button>
++
++                  <button
++                    type="button"
++                    onClick={onClose}
++                    className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
++                    aria-label="Close composer"
++                  >
++                    <X className="w-4 h-4" />
++                  </button>
++                </div>
++
++                <div className="max-h-[340px] overflow-y-auto space-y-1.5 pr-0.5">
++                  {RARE_SKINS.map((skin) => {
++                    const unlocked = unlockedSet.has(skin.id)
++                    const isSelected = surface === skin.id
++
++                    if (unlocked) {
++                      return (
++                        <button
++                          key={skin.id}
++                          type="button"
++                          onClick={() => handleSelectRareSkin(skin.id)}
++                          className={`w-full text-left flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 border transition cursor-pointer ${
++                            isSelected
++                              ? 'bg-zinc-900 border-zinc-700'
++                              : 'bg-[#121216] border-zinc-800/80 hover:border-zinc-700'
++                          }`}
++                        >
++                          <div className="flex items-center gap-2.5 min-w-0">
++                            <span
++                              className={`w-8 h-8 rounded-lg border shrink-0 ${skin.swatch}`}
++                            />
++                            <div className="min-w-0">
++                              <p className="text-xs font-medium text-zinc-100 truncate">
++                                {skin.label}
++                              </p>
++                              <p className="font-mono text-[10px] text-zinc-400 truncate">
++                                {skin.milestone} · {skin.description}
++                              </p>
++                            </div>
++                          </div>
++
++                          <span
++                            className={`shrink-0 inline-flex items-center gap-1 font-mono text-[10px] uppercase px-2 py-0.5 rounded-full border ${
++                              isSelected
++                                ? 'bg-zinc-100 text-black border-zinc-100 font-semibold'
++                                : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
++                            }`}
++                          >
++                            {isSelected && <Check className="w-2.5 h-2.5" />}
++                            {isSelected ? 'Active' : 'Use'}
++                          </span>
++                        </button>
++                      )
++                    }
++
++                    return (
++                      <div
++                        key={skin.id}
++                        className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 bg-zinc-950/80 border border-zinc-900 opacity-80"
++                      >
++                        <div className="flex items-center gap-2.5 min-w-0">
++                          <span
++                            className={`w-8 h-8 rounded-lg border shrink-0 ${skin.swatch}`}
++                          />
++                          <div className="min-w-0">
++                            <p className="text-xs font-medium text-zinc-300 truncate">
++                              {skin.label}
++                            </p>
++                            <p className="font-mono text-[10px] text-zinc-500 truncate">
++                              {skin.milestone} · {skin.description}
++                            </p>
++                          </div>
++                        </div>
++
++                        <span className="shrink-0 inline-flex items-center gap-1 font-mono text-[10px] text-zinc-500">
++                          <Lock className="w-3 h-3 shrink-0" />
++                          {skin.formatProgress(unlockStatus)}
++                        </span>
++                      </div>
++                    )
++                  })}
++                </div>
+               </div>
+-            </div>
+-
+-            {/* Frequency picker */}
+-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+-              {FREQUENCIES.map((f) => (
+-                <button
+-                  key={f.id}
+-                  type="button"
+-                  onClick={() => {
+-                    playClick(580)
+-                    setFrequency(f.id)
++            ) : (
++              /* Main Uncluttered Composer View */
++              <>
++                {/* Header */}
++                <div className="flex items-center justify-between">
++                  <div className="flex items-center gap-2">
++                    <span className="font-mono text-xs uppercase tracking-widest text-zinc-400">
++                      Key your thought
++                    </span>
++                    <button
++                      type="button"
++                      onClick={onToggleSound}
++                      className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
++                      aria-label="Toggle typing sound"
++                    >
++                      {soundOn ? (
++                        <Volume2 className="w-3.5 h-3.5" />
++                      ) : (
++                        <VolumeX className="w-3.5 h-3.5" />
++                      )}
++                    </button>
++                  </div>
++
++                  <div className="flex items-center gap-2">
++                    {showQuietLimit && (
++                      <span
++                        className={`font-mono text-[11px] ${
++                          remainingInCycle <= 1 ? 'text-amber-400' : 'text-zinc-400'
++                        }`}
++                      >
++                        {remainingInCycle} left until wipe
++                      </span>
++                    )}
++                    <button
++                      type="button"
++                      onClick={onClose}
++                      className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
++                      aria-label="Close composer"
++                    >
++                      <X className="w-4 h-4" />
++                    </button>
++                  </div>
++                </div>
++
++                {/* Frequency picker */}
++                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
++                  {FREQUENCIES.map((f) => (
++                    <button
++                      key={f.id}
++                      type="button"
++                      onClick={() => {
++                        playClick(580)
++                        setFrequency(f.id)
++                      }}
++                      className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-mono border transition cursor-pointer ${
++                        frequency === f.id
++                          ? 'bg-zinc-100 text-black border-zinc-100 font-medium'
++                          : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-700'
++                      }`}
++                    >
++                      {f.label}
++                    </button>
++                  ))}
++                </div>
++
++                {/* Live swipeable card preview */}
++                <div
++                  onTouchStart={(e) => {
++                    touchStartX.current = e.touches[0].clientX
+                   }}
+-                  className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-mono border transition cursor-pointer ${
+-                    frequency === f.id
+-                      ? 'bg-zinc-100 text-black border-zinc-100 font-medium'
+-                      : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-700'
+-                  }`}
+-                >
+-                  {f.label}
+-                </button>
+-              ))}
+-            </div>
+-
+-            {/* Live swipeable card preview */}
+-            <div
+-              onTouchStart={(e) => {
+-                touchStartX.current = e.touches[0].clientX
+-              }}
+-              onTouchEnd={(e) => {
+-                if (touchStartX.current === null) return
+-                const dx = e.changedTouches[0].clientX - touchStartX.current
+-                if (Math.abs(dx) > 48) cycleSurface(dx < 0 ? 1 : -1)
+-                touchStartX.current = null
+-              }}
+-              className={`rounded-2xl border p-4 transition-colors duration-200 min-h-[168px] flex flex-col justify-between ${styles.card}`}
+-            >
+-              <textarea
+-                value={content}
+-                disabled={isAtCycleLimit}
+-                onChange={(e) => {
+-                  setContent(e.target.value.slice(0, 280))
+-                  playClick(760)
+-                }}
+-                onKeyDown={(e) => {
+-                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+-                    e.preventDefault()
+-                    handleSubmit()
+-                  }
+-                }}
+-                placeholder={freqConfig.placeholder}
+-                rows={4}
+-                autoFocus
+-                className={`w-full bg-transparent resize-none outline-none disabled:opacity-50 ${FONT_CLASS[font]} ${styles.placeholder}`}
+-              />
+-
+-              <div
+-                className={`pt-3 mt-2 border-t flex items-center justify-between font-mono text-[11px] ${styles.divider} ${styles.muted}`}
+-              >
+-                <span>
+-                  <span className="md:hidden">swipe card · </span>
+-                  {currentSurface.label.toLowerCase()}
+-                  <span className="hidden md:inline"> · ctrl+enter to post</span>
+-                </span>
+-                <span>{280 - content.length}</span>
+-              </div>
+-            </div>
+-
+-            {/* Surface switcher */}
+-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+-              {surfaces.map((s, idx) => (
+-                <button
+-                  key={s.id}
+-                  type="button"
+-                  onClick={() => {
+-                    playClick(520)
+-                    setSurfaceIdx(idx)
++                  onTouchEnd={(e) => {
++                    if (touchStartX.current === null) return
++                    const dx = e.changedTouches[0].clientX - touchStartX.current
++                    if (Math.abs(dx) > 48) cycleSurface(dx < 0 ? 1 : -1)
++                    touchStartX.current = null
+                   }}
+-                  className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono border transition cursor-pointer ${
+-                    idx === safeIdx
+-                      ? 'bg-zinc-100 text-black border-zinc-100 font-medium'
+-                      : 'bg-zinc-900/80 text-zinc-400 border-zinc-800 hover:border-zinc-700'
+-                  }`}
++                  className={`rounded-2xl border p-4 transition-colors duration-200 min-h-[168px] flex flex-col justify-between ${styles.card}`}
+                 >
+-                  <span className={`w-2.5 h-2.5 rounded-full border ${s.dot}`} />
+-                  {s.label}
+-                </button>
+-              ))}
+-            </div>
+-
+-            {/* Voice / Typography toggle + Submit */}
+-            <div className="flex items-center justify-between gap-2 pt-1">
+-              <div className="flex items-center gap-1.5">
+-                {FONTS.map((f) => (
++                  <textarea
++                    value={content}
++                    disabled={isAtCycleLimit}
++                    onChange={(e) => {
++                      setContent(e.target.value.slice(0, 280))
++                      playClick(760)
++                    }}
++                    onKeyDown={(e) => {
++                      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
++                        e.preventDefault()
++                        handleSubmit()
++                      }
++                    }}
++                    placeholder={freqConfig.placeholder}
++                    rows={4}
++                    autoFocus
++                    className={`w-full bg-transparent resize-none outline-none disabled:opacity-50 ${FONT_CLASS[font]} ${styles.placeholder}`}
++                  />
++
++                  <div
++                    className={`pt-3 mt-2 border-t flex items-center justify-between font-mono text-[11px] ${styles.divider} ${styles.muted}`}
++                  >
++                    <span>
++                      <span className="md:hidden">swipe card · </span>
++                      {currentSurface.label.toLowerCase()}
++                      <span className="hidden md:inline"> · ctrl+enter to post</span>
++                    </span>
++                    <span>{280 - content.length}</span>
++                  </div>
++                </div>
++
++                {/* Unlocked Surface Switcher + Subtle Skins Menu Trigger */}
++                <div className="flex items-center justify-between gap-2">
++                  <div className="flex-1 min-w-0 flex items-center gap-2 overflow-x-auto pb-1">
++                    {surfaces.map((s, idx) => (
++                      <button
++                        key={s.id}
++                        type="button"
++                        onClick={() => {
++                          playClick(520)
++                          setSurfaceIdx(idx)
++                        }}
++                        className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono border transition cursor-pointer ${
++                          idx === safeIdx
++                            ? 'bg-zinc-100 text-black border-zinc-100 font-medium'
++                            : 'bg-zinc-900/80 text-zinc-400 border-zinc-800 hover:border-zinc-700'
++                        }`}
++                      >
++                        <span className={`w-2.5 h-2.5 rounded-full border ${s.dot}`} />
++                        {s.label}
++                      </button>
++                    ))}
++                  </div>
++
+                   <button
+-                    key={f.id}
+                     type="button"
+                     onClick={() => {
+-                      playClick(620)
+-                      setFont(f.id)
++                      playClick(560)
++                      setShowSkinsMenu(true)
+                     }}
+-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-mono border transition cursor-pointer ${
+-                      font === f.id
+-                        ? 'bg-zinc-800 text-white border-zinc-600'
+-                        : 'bg-zinc-950 text-zinc-500 border-zinc-800/80 hover:text-zinc-300'
+-                    }`}
++                    className="shrink-0 mb-1 flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-mono bg-zinc-950 text-zinc-400 border border-zinc-800 hover:border-zinc-700 hover:text-zinc-200 transition cursor-pointer"
++                    aria-label="Open rare skins"
+                   >
+-                    {f.label}
++                    <Sparkles className="w-3 h-3 text-amber-400/80" />
++                    skins {unlockedCount}/{RARE_SKINS.length}
+                   </button>
+-                ))}
+-              </div>
++                </div>
+ 
+-              <button
+-                type="button"
+-                onClick={handleSubmit}
+-                disabled={!content.trim() || submitting || isAtCycleLimit}
+-                className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-black font-mono text-xs font-semibold hover:bg-zinc-200 disabled:opacity-40 transition cursor-pointer"
+-              >
+-                {submitting ? 'checking...' : 'post'}
+-                <ArrowUp className="w-3.5 h-3.5" />
+-              </button>
+-            </div>
+-
+-            {isAtCycleLimit && !error && (
+-              <p className="text-xs font-mono text-amber-300 bg-amber-950/40 border border-amber-800/60 rounded-xl px-3 py-2">
+-                You reached all {MAX_THOUGHTS_PER_CYCLE} thoughts for this cycle. Fresh slate at 00:00 UTC.
+-              </p>
+-            )}
++                {/* Voice / Typography toggle + Submit */}
++                <div className="flex items-center justify-between gap-2 pt-1">
++                  <div className="flex items-center gap-1.5">
++                    {FONTS.map((f) => (
++                      <button
++                        key={f.id}
++                        type="button"
++                        onClick={() => {
++                          playClick(620)
++                          setFont(f.id)
++                        }}
++                        className={`px-2.5 py-1.5 rounded-lg text-xs font-mono border transition cursor-pointer ${
++                          font === f.id
++                            ? 'bg-zinc-800 text-white border-zinc-600'
++                            : 'bg-zinc-950 text-zinc-500 border-zinc-800/80 hover:text-zinc-300'
++                        }`}
++                      >
++                        {f.label}
++                      </button>
++                    ))}
++                  </div>
+ 
+-            {error && (
+-              <p className="text-xs font-mono text-rose-400 bg-rose-950/40 border border-rose-900/60 rounded-xl px-3 py-2">
+-                {error}
+-              </p>
+-            )}
++                  <button
++                    type="button"
++                    onClick={handleSubmit}
++                    disabled={!content.trim() || submitting || isAtCycleLimit}
++                    className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-black font-mono text-xs font-semibold hover:bg-zinc-200 disabled:opacity-40 transition cursor-pointer"
++                  >
++                    {submitting ? 'checking...' : 'post'}
++                    <ArrowUp className="w-3.5 h-3.5" />
++                  </button>
++                </div>
++
++                {isAtCycleLimit && !error && (
++                  <p className="text-xs font-mono text-amber-300 bg-amber-950/40 border border-amber-800/60 rounded-xl px-3 py-2">
++                    You reached all {MAX_THOUGHTS_PER_CYCLE} thoughts for this cycle. Fresh slate at 00:00 UTC.
++                  </p>
++                )}
+ 
+-            {notice && (
+-              <p className="text-xs font-mono text-amber-300 bg-amber-950/40 border border-amber-800/60 rounded-xl px-3 py-2">
+-                {notice}
+-              </p>
++                {error && (
++                  <p className="text-xs font-mono text-rose-400 bg-rose-950/40 border border-rose-900/60 rounded-xl px-3 py-2">
++                    {error}
++                  </p>
++                )}
++
++                {notice && (
++                  <p className="text-xs font-mono text-amber-300 bg-amber-950/40 border border-amber-800/60 rounded-xl px-3 py-2">
++                    {notice}
++                  </p>
++                )}
++              </>
+             )}
+           </motion.div>
+         </motion.div>
+       )}
+     </AnimatePresence>
+   )
+-}
+\ No newline at end of file
++}
+diff --git a/components/KytShell.tsx b/components/KytShell.tsx
+index 6d348e9..f0dc1ec 100644
+--- a/components/KytShell.tsx
++++ b/components/KytShell.tsx
+@@ -21,6 +21,7 @@ import {
+   type FrequencyId,
+ } from '@/lib/frequencies'
+ import { computeThoughtTags } from '@/lib/tags'
++import type { UnlockStatus } from '@/lib/unlocks'
+ import type {
+   ActivityItem,
+   Cycle,
+@@ -59,8 +60,7 @@ export default function KytShell({
+   initialRemainingInCycle,
+   initialSettings,
+   initialActivity,
+-  newsprintUnlocked,
+-  isFoundingCohort,
++  unlockStatus,
+   userEmail,
+   isSignedIn,
+   isAdmin,
+@@ -72,8 +72,7 @@ export default function KytShell({
+   initialRemainingInCycle: number | null
+   initialSettings: UserSettings
+   initialActivity: ActivityItem[]
+-  newsprintUnlocked: boolean
+-  isFoundingCohort: boolean
++  unlockStatus: UnlockStatus
+   userEmail: string | null
+   isSignedIn: boolean
+   isAdmin: boolean
+@@ -139,10 +138,6 @@ export default function KytShell({
+     () => activity.filter((item) => !item.is_read).length,
+     [activity]
+   )
+-  const survivorWinCount = useMemo(
+-    () => activity.filter((item) => item.type === 'survivor').length,
+-    [activity]
+-  )
+ 
+   const thoughtTags = useMemo(() => computeThoughtTags(thoughts), [thoughts])
+ 
+@@ -672,7 +667,7 @@ export default function KytShell({
+         defaultFrequency={composerFrequency}
+         defaultSurface={settings.default_surface}
+         defaultFont={settings.default_font}
+-        newsprintUnlocked={newsprintUnlocked}
++        unlockStatus={unlockStatus}
+         soundOn={settings.sound_on}
+         remainingInCycle={remainingInCycle}
+         onClose={() => setShowComposer(false)}
+@@ -718,9 +713,7 @@ export default function KytShell({
+         open={showSettings}
+         userEmail={userEmail}
+         settings={settings}
+-        newsprintUnlocked={newsprintUnlocked}
+-        isFoundingCohort={isFoundingCohort}
+-        survivorWinCount={survivorWinCount}
++        unlockStatus={unlockStatus}
+         onClose={() => setShowSettings(false)}
+         onSettingsChange={setSettings}
+         onSignOut={handleSignOut}
+diff --git a/components/SettingsDrawer.tsx b/components/SettingsDrawer.tsx
+index 1a5b489..28ae6e0 100644
+--- a/components/SettingsDrawer.tsx
++++ b/components/SettingsDrawer.tsx
+@@ -5,7 +5,10 @@ import { AnimatePresence, motion } from 'framer-motion'
+ import {
+   Award,
+   Ban,
++  Check,
++  ChevronDown,
+   Download,
++  Lock,
+   LogOut,
+   Settings,
+   Trash2,
+@@ -15,7 +18,11 @@ import {
+   X,
+ } from 'lucide-react'
+ import { FONTS, type FontId, type SurfaceId } from '@/lib/surfaces'
+-import { getAvailableSurfaces } from '@/lib/unlocks'
++import {
++  RARE_SKINS,
++  getAvailableSurfaces,
++  type UnlockStatus,
++} from '@/lib/unlocks'
+ import type { UserSettings } from '@/lib/types'
+ 
+ type BlockedEntry = {
+@@ -28,9 +35,7 @@ export default function SettingsDrawer({
+   open,
+   userEmail,
+   settings,
+-  newsprintUnlocked,
+-  isFoundingCohort,
+-  survivorWinCount,
++  unlockStatus,
+   onClose,
+   onSettingsChange,
+   onSignOut,
+@@ -40,9 +45,7 @@ export default function SettingsDrawer({
+   open: boolean
+   userEmail: string | null
+   settings: UserSettings
+-  newsprintUnlocked: boolean
+-  isFoundingCohort: boolean
+-  survivorWinCount: number
++  unlockStatus: UnlockStatus
+   onClose: () => void
+   onSettingsChange: (next: UserSettings) => void
+   onSignOut: () => void
+@@ -50,10 +53,15 @@ export default function SettingsDrawer({
+   onAccountDeleted: () => void
+ }) {
+   const surfaces = useMemo(
+-    () => getAvailableSurfaces(newsprintUnlocked),
+-    [newsprintUnlocked]
++    () => getAvailableSurfaces(unlockStatus.unlockedSurfaces),
++    [unlockStatus.unlockedSurfaces]
++  )
++  const unlockedSet = useMemo(
++    () => new Set<SurfaceId>(unlockStatus.unlockedSurfaces),
++    [unlockStatus.unlockedSurfaces]
+   )
+ 
++  const [showRareSkins, setShowRareSkins] = useState(false)
+   const [blocks, setBlocks] = useState<BlockedEntry[]>([])
+   const [loadingBlocks, setLoadingBlocks] = useState(false)
+   const [savingPreset, setSavingPreset] = useState(false)
+@@ -64,6 +72,7 @@ export default function SettingsDrawer({
+ 
+   useEffect(() => {
+     if (!open) {
++      setShowRareSkins(false)
+       setShowDeleteBox(false)
+       setDeleteInput('')
+       setError(null)
+@@ -159,6 +168,8 @@ export default function SettingsDrawer({
+     }
+   }
+ 
++  const unlockedCount = unlockStatus.unlockedSurfaces.length
++
+   return (
+     <AnimatePresence>
+       {open && (
+@@ -209,18 +220,18 @@ export default function SettingsDrawer({
+                 <p className="font-mono text-xs text-zinc-200 truncate">
+                   {userEmail ?? 'Signed in with Google'}
+                 </p>
+-                {(isFoundingCohort || survivorWinCount > 0) && (
++                {(unlockStatus.isFoundingCohort || unlockStatus.survivorWins > 0) && (
+                   <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+-                    {isFoundingCohort && (
++                    {unlockStatus.isFoundingCohort && (
+                       <span className="inline-flex items-center gap-1.5 font-mono text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-200 border border-zinc-700">
+                         <Award className="w-3 h-3" />
+                         Founding Cohort
+                       </span>
+                     )}
+-                    {survivorWinCount > 0 && (
++                    {unlockStatus.survivorWins > 0 && (
+                       <span className="inline-flex items-center gap-1.5 font-mono text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                         <Trophy className="w-3 h-3" />
+-                        Cycle Survivor x{survivorWinCount}
++                        Cycle Survivor x{unlockStatus.survivorWins}
+                       </span>
+                     )}
+                   </div>
+@@ -233,11 +244,6 @@ export default function SettingsDrawer({
+                   <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                     Default Card Preset
+                   </p>
+-                  {newsprintUnlocked && (
+-                    <span className="font-mono text-[10px] text-zinc-400">
+-                      Newsprint unlocked
+-                    </span>
+-                  )}
+                 </div>
+ 
+                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+@@ -258,11 +264,101 @@ export default function SettingsDrawer({
+                   ))}
+                 </div>
+ 
+-                {!newsprintUnlocked && (
+-                  <p className="font-mono text-[10px] text-zinc-500">
+-                    Win a Cycle Survivor to unlock the Newsprint card surface.
+-                  </p>
+-                )}
++                {/* Tucked-away Rare Skins Disclosure */}
++                <div className="space-y-2">
++                  <button
++                    type="button"
++                    onClick={() => setShowRareSkins((prev) => !prev)}
++                    className="inline-flex items-center gap-1.5 font-mono text-[11px] text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
++                  >
++                    <Lock className="w-3 h-3 text-zinc-500" />
++                    <span>
++                      Rare skins · {unlockedCount}/{RARE_SKINS.length} unlocked
++                    </span>
++                    <ChevronDown
++                      className={`w-3.5 h-3.5 text-zinc-500 transition-transform duration-150 ${
++                        showRareSkins ? 'rotate-180' : ''
++                      }`}
++                    />
++                  </button>
++
++                  {showRareSkins && (
++                    <div className="rounded-2xl bg-zinc-950 border border-zinc-800/80 p-2 space-y-1.5">
++                      {RARE_SKINS.map((skin) => {
++                        const unlocked = unlockedSet.has(skin.id)
++                        const isSelected = settings.default_surface === skin.id
++
++                        if (unlocked) {
++                          return (
++                            <button
++                              key={skin.id}
++                              type="button"
++                              onClick={() =>
++                                updateSettings({ default_surface: skin.id })
++                              }
++                              className={`w-full text-left flex items-center justify-between gap-3 rounded-xl px-2.5 py-2 border transition cursor-pointer ${
++                                isSelected
++                                  ? 'bg-zinc-900 border-zinc-700'
++                                  : 'bg-[#111114] border-zinc-800/70 hover:border-zinc-700'
++                              }`}
++                            >
++                              <div className="flex items-center gap-2.5 min-w-0">
++                                <span
++                                  className={`w-7 h-7 rounded-lg border shrink-0 ${skin.swatch}`}
++                                />
++                                <div className="min-w-0">
++                                  <p className="text-xs font-medium text-zinc-100 truncate">
++                                    {skin.label}
++                                  </p>
++                                  <p className="font-mono text-[10px] text-zinc-400 truncate">
++                                    {skin.milestone} · {skin.description}
++                                  </p>
++                                </div>
++                              </div>
++
++                              <span
++                                className={`shrink-0 inline-flex items-center gap-1 font-mono text-[10px] uppercase px-2 py-0.5 rounded-full border ${
++                                  isSelected
++                                    ? 'bg-zinc-100 text-black border-zinc-100 font-semibold'
++                                    : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
++                                }`}
++                              >
++                                {isSelected && <Check className="w-2.5 h-2.5" />}
++                                {isSelected ? 'Default' : 'Unlocked'}
++                              </span>
++                            </button>
++                          )
++                        }
++
++                        return (
++                          <div
++                            key={skin.id}
++                            className="flex items-center justify-between gap-3 rounded-xl px-2.5 py-2 bg-[#0B0B0E] border border-zinc-900 opacity-80"
++                          >
++                            <div className="flex items-center gap-2.5 min-w-0">
++                              <span
++                                className={`w-7 h-7 rounded-lg border shrink-0 ${skin.swatch}`}
++                              />
++                              <div className="min-w-0">
++                                <p className="text-xs font-medium text-zinc-300 truncate">
++                                  {skin.label}
++                                </p>
++                                <p className="font-mono text-[10px] text-zinc-500 truncate">
++                                  {skin.milestone}
++                                </p>
++                              </div>
++                            </div>
++
++                            <span className="shrink-0 inline-flex items-center gap-1 font-mono text-[10px] text-zinc-500">
++                              <Lock className="w-3 h-3 shrink-0" />
++                              {skin.formatProgress(unlockStatus)}
++                            </span>
++                          </div>
++                        )
++                      })}
++                    </div>
++                  )}
++                </div>
+ 
+                 <div className="flex items-center gap-1.5">
+                   {FONTS.map((f) => (
+@@ -441,4 +537,4 @@ export default function SettingsDrawer({
+       )}
+     </AnimatePresence>
+   )
+-}
+\ No newline at end of file
++}
+diff --git a/components/ShareModal.tsx b/components/ShareModal.tsx
+index f02acbe..4e8b6ef 100644
+--- a/components/ShareModal.tsx
++++ b/components/ShareModal.tsx
+@@ -47,11 +47,58 @@ const CANVAS_THEMES: Record<
+     muted: '#059669',
+   },
+   newsprint: {
+-    bg: '#141413',
+-    card: '#E7E5DF',
++    bg: '#141311',
++    card: '#F3EFE6',
++    border: '#A8A29E',
++    text: '#1C1917',
++    muted: '#57534E',
++  },
++  gilded: {
++    bg: '#070604',
++    bgEnd: '#120D05',
++    card: '#0E0C09',
++    border: '#D97706',
++    text: '#FFFBEB',
++    muted: '#FDE68A',
++  },
++  ember: {
++    bg: '#090504',
++    bgEnd: '#170A05',
++    card: '#130B08',
++    border: '#F97316',
++    text: '#FFF7ED',
++    muted: '#FDBA74',
++  },
++  blueprint: {
++    bg: '#040D1A',
++    bgEnd: '#071930',
++    card: '#0A2240',
++    border: '#7DD3FC',
++    text: '#F0F9FF',
++    muted: '#BAE6FD',
++  },
++  static: {
++    bg: '#06050B',
++    bgEnd: '#100B1F',
++    card: '#0B0A14',
++    border: '#A78BFA',
++    text: '#F5F3FF',
++    muted: '#C4B5FD',
++  },
++  kraft: {
++    bg: '#14100B',
++    card: '#D4BC9B',
++    border: '#8C6A43',
++    text: '#231A10',
++    muted: '#5A432B',
++  },
++  monolith: {
++    bg: '#030304',
++    bgEnd: '#0B0B0E',
++    card: '#060608',
+     border: '#A1A1AA',
+-    text: '#18181B',
+-    muted: '#52525B',
++    text: '#FFFFFF',
++    muted: '#A1A1AA',
+   },
+ }
+ 
+diff --git a/lib/dev-mock-thoughts.ts b/lib/dev-mock-thoughts.ts
+index 3e396c1..a8692f6 100644
+--- a/lib/dev-mock-thoughts.ts
++++ b/lib/dev-mock-thoughts.ts
+@@ -9,6 +9,12 @@ const SURFACES: SurfaceId[] = [
+   'dusk',
+   'terminal',
+   'newsprint',
++  'gilded',
++  'ember',
++  'blueprint',
++  'static',
++  'kraft',
++  'monolith',
+ ]
+ 
+ const FONTS: FontId[] = ['clean', 'mono', 'serif', 'loud']
+@@ -34,7 +40,7 @@ export function getDevMockThoughts(): PublicThought[] {
+       id: 'dev-mock-01',
+       content:
+         'Almost sent "never mind, forget I asked" and realized I was apologizing for caring. Glad it burns at midnight.',
+-      surface: 'obsidian',
++      surface: 'gilded',
+       font: 'clean',
+       frequency: 'daily-prompt',
+       echo_count: 54,
+@@ -46,8 +52,8 @@ export function getDevMockThoughts(): PublicThought[] {
+     {
+       id: 'dev-mock-02',
+       content:
+-        'Click the heart on this sticky note once (53 -> 54) to watch it overtake #1 and swap Amplified <-> Surviving live.',
+-      surface: 'sticky',
++        'Click the heart on this kraft card once (53 -> 54) to watch it overtake #1 and swap Amplified <-> Surviving live.',
++      surface: 'kraft',
+       font: 'serif',
+       frequency: '3am',
+       echo_count: 53,
+@@ -59,9 +65,9 @@ export function getDevMockThoughts(): PublicThought[] {
+     {
+       id: 'dev-mock-03',
+       content:
+-        'Most "networking" is just mutual anxiety dressed up in calendar invites.',
+-      surface: 'receipt',
+-      font: 'mono',
++        'Ember rare skin preview — warm radial glow unlocked at 25+ lifetime echoes.',
++      surface: 'ember',
++      font: 'clean',
+       frequency: 'hot-takes',
+       echo_count: 26,
+       reply_count: 2,
+@@ -72,9 +78,9 @@ export function getDevMockThoughts(): PublicThought[] {
+     {
+       id: 'dev-mock-04',
+       content:
+-        'Nobody warns you how quiet your phone gets once you stop being the one who texts first.',
+-      surface: 'dusk',
+-      font: 'clean',
++        'Blueprint rare skin preview — architectural grid unlocked by 10+ replies on a single thought.',
++      surface: 'blueprint',
++      font: 'mono',
+       frequency: '3am',
+       echo_count: 21,
+       reply_count: 1,
+@@ -85,7 +91,7 @@ export function getDevMockThoughts(): PublicThought[] {
+     {
+       id: 'dev-mock-05',
+       content:
+-        'Newsprint surface check: top 10% echoed post testing light-surface emerald badge contrast.',
++        'Newsprint rare skin preview: Founding Cohort surface with subtle paper grain.',
+       surface: 'newsprint',
+       font: 'serif',
+       frequency: 'daily-prompt',
+@@ -98,8 +104,8 @@ export function getDevMockThoughts(): PublicThought[] {
+     {
+       id: 'dev-mock-06',
+       content:
+-        '> deployed on friday, closed laptop, walked into the woods. zero regrets.',
+-      surface: 'terminal',
++        'Static rare skin preview — CRT scanlines unlocked by posting in the final hour before 00:00 UTC.',
++      surface: 'static',
+       font: 'mono',
+       frequency: 'unfiltered',
+       echo_count: 14,
+@@ -110,8 +116,8 @@ export function getDevMockThoughts(): PublicThought[] {
+     },
+     {
+       id: 'dev-mock-07',
+-      content: 'CEREAL IS SOUP AND I AM DONE PRETENDING OTHERWISE',
+-      surface: 'obsidian',
++      content: 'MONOLITH RARE SKIN — 3X CYCLE SURVIVOR OBSIDIAN SHEEN',
++      surface: 'monolith',
+       font: 'loud',
+       frequency: 'hot-takes',
+       echo_count: 2,
+diff --git a/lib/surfaces.ts b/lib/surfaces.ts
+index d7cc29f..b53ebc2 100644
+--- a/lib/surfaces.ts
++++ b/lib/surfaces.ts
+@@ -1,14 +1,34 @@
+-export type SurfaceId =
++export type BaseSurfaceId =
+   | 'obsidian'
+   | 'receipt'
+   | 'sticky'
+   | 'dusk'
+   | 'terminal'
++
++export type RareSurfaceId =
+   | 'newsprint'
++  | 'gilded'
++  | 'ember'
++  | 'blueprint'
++  | 'static'
++  | 'kraft'
++  | 'monolith'
++
++export type SurfaceId = BaseSurfaceId | RareSurfaceId
+ 
+ export type FontId = 'clean' | 'mono' | 'serif' | 'loud'
+ 
+-export const COMPOSER_SURFACES: { id: SurfaceId; label: string; dot: string }[] = [
++export type SurfaceStyle = {
++  card: string
++  text: string
++  muted: string
++  divider: string
++  placeholder: string
++  badge: string
++  swatch: string
++}
++
++export const COMPOSER_SURFACES: { id: BaseSurfaceId; label: string; dot: string }[] = [
+   { id: 'obsidian', label: 'Obsidian', dot: 'bg-zinc-900 border-zinc-600' },
+   { id: 'receipt', label: 'Receipt', dot: 'bg-[#F4F1EA] border-zinc-400' },
+   { id: 'sticky', label: 'Sticky', dot: 'bg-[#FEF08A] border-amber-400' },
+@@ -16,51 +36,115 @@ export const COMPOSER_SURFACES: { id: SurfaceId; label: string; dot: string }[]
+   { id: 'terminal', label: 'Terminal', dot: 'bg-emerald-950 border-emerald-400' },
+ ]
+ 
+-export const SURFACE_STYLES: Record<
+-  SurfaceId,
+-  { card: string; muted: string; divider: string; placeholder: string; badge: string }
+-> = {
++export const SURFACE_STYLES: Record<SurfaceId, SurfaceStyle> = {
+   obsidian: {
+     card: 'bg-[#111114] border-zinc-800/80 text-zinc-100',
++    text: 'text-zinc-100',
+     muted: 'text-zinc-500',
+     divider: 'border-zinc-800/80',
+     placeholder: 'placeholder:text-zinc-600',
+     badge: 'bg-zinc-900 text-zinc-300 border-zinc-800',
++    swatch: 'bg-zinc-900 border-zinc-600',
+   },
+   receipt: {
+     card: 'bg-[#F4F1EA] border-[#D8D1C2] text-zinc-900',
++    text: 'text-zinc-900',
+     muted: 'text-zinc-500',
+     divider: 'border-dashed border-zinc-300',
+     placeholder: 'placeholder:text-zinc-400',
+     badge: 'bg-black/5 text-zinc-700 border-zinc-300',
++    swatch: 'bg-[#F4F1EA] border-zinc-400',
+   },
+   sticky: {
+     card: 'bg-[#FEF08A] border-[#EAB308]/40 text-zinc-900',
++    text: 'text-zinc-900',
+     muted: 'text-zinc-700/70',
+     divider: 'border-amber-900/15',
+     placeholder: 'placeholder:text-amber-900/40',
+     badge: 'bg-amber-950/10 text-amber-950 border-amber-900/15',
++    swatch: 'bg-[#FEF08A] border-amber-400',
+   },
+   dusk: {
+     card: 'bg-gradient-to-br from-[#1C1329] via-[#13111E] to-[#0B1724] border-indigo-500/25 text-zinc-100',
++    text: 'text-zinc-100',
+     muted: 'text-indigo-200/60',
+     divider: 'border-indigo-400/15',
+     placeholder: 'placeholder:text-indigo-200/35',
+     badge: 'bg-indigo-500/15 text-indigo-200 border-indigo-400/25',
++    swatch: 'bg-indigo-950 border-indigo-400',
+   },
+   terminal: {
+     card: 'bg-[#050D07] border-emerald-500/35 text-emerald-300',
++    text: 'text-emerald-300',
+     muted: 'text-emerald-500/70',
+     divider: 'border-emerald-500/20',
+     placeholder: 'placeholder:text-emerald-700',
+     badge: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
++    swatch: 'bg-emerald-950 border-emerald-400',
+   },
++  // Rare unlockable surfaces
+   newsprint: {
+-    card: 'bg-[#E7E5DF] border-zinc-400 text-zinc-900',
+-    muted: 'text-zinc-600',
+-    divider: 'border-zinc-400/70',
++    card: 'surface-newsprint border-stone-400/70 text-stone-900',
++    text: 'text-stone-900',
++    muted: 'text-stone-600',
++    divider: 'border-stone-400/50',
++    placeholder: 'placeholder:text-stone-500',
++    badge: 'bg-stone-900/5 border-stone-500/35 text-stone-800',
++    swatch: 'surface-newsprint border-stone-400',
++  },
++  gilded: {
++    card: 'surface-gilded border-amber-400/45 text-amber-50',
++    text: 'text-amber-50',
++    muted: 'text-amber-200/70',
++    divider: 'border-amber-400/20',
++    placeholder: 'placeholder:text-amber-200/40',
++    badge: 'bg-amber-400/10 border-amber-400/35 text-amber-200',
++    swatch: 'surface-gilded border-amber-400/70',
++  },
++  ember: {
++    card: 'surface-ember border-orange-500/45 text-orange-50',
++    text: 'text-orange-50',
++    muted: 'text-orange-200/70',
++    divider: 'border-orange-500/20',
++    placeholder: 'placeholder:text-orange-200/40',
++    badge: 'bg-orange-500/12 border-orange-500/35 text-orange-200',
++    swatch: 'surface-ember border-orange-500/70',
++  },
++  blueprint: {
++    card: 'surface-blueprint border-sky-300/40 text-sky-50',
++    text: 'text-sky-50',
++    muted: 'text-sky-200/75',
++    divider: 'border-sky-300/20',
++    placeholder: 'placeholder:text-sky-200/45',
++    badge: 'bg-sky-300/10 border-sky-300/35 text-sky-100',
++    swatch: 'surface-blueprint border-sky-300/70',
++  },
++  static: {
++    card: 'surface-static border-violet-400/40 text-violet-50',
++    text: 'text-violet-50',
++    muted: 'text-violet-200/70',
++    divider: 'border-violet-400/20',
++    placeholder: 'placeholder:text-violet-200/40',
++    badge: 'bg-violet-400/12 border-violet-400/35 text-violet-200',
++    swatch: 'surface-static border-violet-400/70',
++  },
++  kraft: {
++    card: 'surface-kraft border-[#8C6A43]/55 text-[#231A10]',
++    text: 'text-[#231A10]',
++    muted: 'text-[#5A432B]',
++    divider: 'border-[#8C6A43]/35',
++    placeholder: 'placeholder:text-[#5A432B]/65',
++    badge: 'bg-[#231A10]/8 border-[#8C6A43]/40 text-[#3B2B1A]',
++    swatch: 'surface-kraft border-[#8C6A43]',
++  },
++  monolith: {
++    card: 'surface-monolith border-zinc-300/40 text-white',
++    text: 'text-white',
++    muted: 'text-zinc-400',
++    divider: 'border-zinc-500/25',
+     placeholder: 'placeholder:text-zinc-500',
+-    badge: 'bg-black/10 text-zinc-800 border-zinc-400',
++    badge: 'bg-white/8 border-zinc-400/35 text-zinc-100',
++    swatch: 'surface-monolith border-zinc-300/70',
+   },
+ }
+ 
+@@ -73,4 +157,4 @@ export const FONTS: { id: FontId; label: string; className: string }[] = [
+ 
+ export const FONT_CLASS: Record<FontId, string> = Object.fromEntries(
+   FONTS.map((f) => [f.id, f.className])
+-) as Record<FontId, string>
+\ No newline at end of file
++) as Record<FontId, string>
+diff --git a/lib/tags.ts b/lib/tags.ts
+index a05afb3..a7a52bd 100644
+--- a/lib/tags.ts
++++ b/lib/tags.ts
+@@ -60,9 +60,15 @@ const SURFACE_TONE: Record<SurfaceId, 'dark' | 'light'> = {
+   obsidian: 'dark',
+   dusk: 'dark',
+   terminal: 'dark',
++  gilded: 'dark',
++  ember: 'dark',
++  blueprint: 'dark',
++  static: 'dark',
++  monolith: 'dark',
+   receipt: 'light',
+   sticky: 'light',
+   newsprint: 'light',
++  kraft: 'light',
+ }
+ 
+ const TAG_BADGE_STYLES: Record<ThoughtTagId, { dark: string; light: string }> = {
+diff --git a/lib/unlocks-server.ts b/lib/unlocks-server.ts
+index 5ad6c72..2fbeaae 100644
+--- a/lib/unlocks-server.ts
++++ b/lib/unlocks-server.ts
+@@ -1,51 +1,118 @@
+ import { createAdminClient } from '@/lib/supabase/admin'
+-import { FOUNDING_COHORT_MAX_CYCLE } from './unlocks'
++import {
++  FOUNDING_COHORT_MAX_CYCLE,
++  computeUnlockedSurfaces,
++  type UnlockProgress,
++  type UnlockStatus,
++} from './unlocks'
+ 
+-export type UnlockStatus = {
+-  newsprintUnlocked: boolean
+-  isFoundingCohort: boolean
+-  isSurvivorWinner: boolean
++export type { UnlockStatus }
++
++type JoinedCycle = {
++  cycle_number: number | null
++  ends_at: string | null
+ }
+ 
+ export async function getUserUnlockStatus(userId: string): Promise<UnlockStatus> {
+   const admin = createAdminClient()
+ 
+-  const [{ data: survivorRow }, { data: foundingCycles }] = await Promise.all([
+-    admin
+-      .from('notifications')
+-      .select('id')
+-      .eq('user_id', userId)
+-      .eq('type', 'survivor')
+-      .limit(1)
+-      .maybeSingle(),
+-    admin
+-      .from('cycles')
+-      .select('id, is_active')
+-      .lte('cycle_number', FOUNDING_COHORT_MAX_CYCLE),
+-  ])
+-
+-  const isSurvivorWinner = Boolean(survivorRow)
+-  const cycles = foundingCycles ?? []
+-
+-  // Unlocked immediately while Cycles 1-10 are active, or permanently if the user posted in Cycles 1-10
+-  let isFoundingCohort = cycles.some((c) => c.is_active)
+-
+-  if (!isFoundingCohort && cycles.length > 0) {
+-    const foundingCycleIds = cycles.map((c) => c.id)
+-    const { data: earlyThought } = await admin
+-      .from('thoughts')
+-      .select('id')
+-      .eq('author_id', userId)
+-      .in('cycle_id', foundingCycleIds)
+-      .limit(1)
+-      .maybeSingle()
+-
+-    isFoundingCohort = Boolean(earlyThought)
++  const { data: userThoughts } = await admin
++    .from('thoughts')
++    .select(
++      'id, cycle_id, content, surface, font, echo_count, reply_count, created_at, cycles(cycle_number, ends_at)'
++    )
++    .eq('author_id', userId)
++    .eq('is_hidden', false)
++    .limit(5000)
++
++  const rows = userThoughts ?? []
++  const distinctCycleIds = new Set<number>()
++
++  let isFoundingCohort = false
++  let totalEchoes = 0
++  let maxReplies = 0
++  let hasFinalHourPost = false
++
++  for (const row of rows) {
++    if (typeof row.cycle_id === 'number') {
++      distinctCycleIds.add(row.cycle_id)
++    }
++
++    const echoes = typeof row.echo_count === 'number' ? row.echo_count : 0
++    const replies = typeof row.reply_count === 'number' ? row.reply_count : 0
++    totalEchoes += echoes
++    if (replies > maxReplies) {
++      maxReplies = replies
++    }
++
++    const rawCycles = row.cycles as JoinedCycle | JoinedCycle[] | null
++    const joined = Array.isArray(rawCycles) ? rawCycles[0] : rawCycles
++
++    if (
++      joined?.cycle_number != null &&
++      joined.cycle_number <= FOUNDING_COHORT_MAX_CYCLE
++    ) {
++      isFoundingCohort = true
++    }
++
++    if (!hasFinalHourPost && row.created_at) {
++      const createdDate = new Date(row.created_at)
++      const createdMs = createdDate.getTime()
++      if (!Number.isNaN(createdMs)) {
++        if (createdDate.getUTCHours() === 23) {
++          hasFinalHourPost = true
++        } else if (joined?.ends_at) {
++          const endsMs = new Date(joined.ends_at).getTime()
++          if (
++            !Number.isNaN(endsMs) &&
++            endsMs >= createdMs &&
++            endsMs - createdMs <= 3_600_000
++          ) {
++            hasFinalHourPost = true
++          }
++        }
++      }
++    }
+   }
+ 
+-  return {
+-    newsprintUnlocked: isSurvivorWinner || isFoundingCohort,
++  // Compute Cycle Survivor wins strictly via admin query on survivors + user's own thoughts
++  // (never trusting notifications).
++  let survivorWins = 0
++  if (distinctCycleIds.size > 0) {
++    const { data: cycleSurvivors } = await admin
++      .from('survivors')
++      .select('cycle_id, content, surface, font, echo_count')
++      .in('cycle_id', Array.from(distinctCycleIds))
++
++    const wonCycleIds = new Set<number>()
++    for (const s of cycleSurvivors ?? []) {
++      if (typeof s.cycle_id !== 'number' || wonCycleIds.has(s.cycle_id)) continue
++      const matched = rows.some(
++        (t) =>
++          t.cycle_id === s.cycle_id &&
++          t.content === s.content &&
++          t.surface === s.surface &&
++          t.font === s.font &&
++          t.echo_count === s.echo_count
++      )
++      if (matched) {
++        wonCycleIds.add(s.cycle_id)
++      }
++    }
++    survivorWins = wonCycleIds.size
++  }
++
++  const progress: UnlockProgress = {
+     isFoundingCohort,
+-    isSurvivorWinner,
++    survivorWins,
++    totalEchoes,
++    maxReplies,
++    hasFinalHourPost,
++    distinctCycles: distinctCycleIds.size,
+   }
+-}
+\ No newline at end of file
++
++  return {
++    ...progress,
++    unlockedSurfaces: computeUnlockedSurfaces(progress),
++  }
++}
+diff --git a/lib/unlocks.ts b/lib/unlocks.ts
+index 9fcdb6c..94388f6 100644
+--- a/lib/unlocks.ts
++++ b/lib/unlocks.ts
+@@ -1,19 +1,143 @@
+-import { COMPOSER_SURFACES, type SurfaceId } from './surfaces'
++import {
++  COMPOSER_SURFACES,
++  SURFACE_STYLES,
++  type RareSurfaceId,
++  type SurfaceId,
++} from './surfaces'
+ 
+ export const FOUNDING_COHORT_MAX_CYCLE = 10
++export const EMBER_ECHO_TARGET = 25
++export const BLUEPRINT_REPLY_TARGET = 10
++export const KRAFT_CYCLE_TARGET = 7
++export const GILDED_SURVIVOR_TARGET = 1
++export const MONOLITH_SURVIVOR_TARGET = 3
+ 
+-export const NEWSPRINT_SURFACE_OPTION: {
+-  id: SurfaceId
++export type UnlockProgress = {
++  isFoundingCohort: boolean
++  survivorWins: number
++  totalEchoes: number
++  maxReplies: number
++  hasFinalHourPost: boolean
++  distinctCycles: number
++}
++
++export type UnlockStatus = UnlockProgress & {
++  unlockedSurfaces: RareSurfaceId[]
++}
++
++export const EMPTY_UNLOCK_STATUS: UnlockStatus = {
++  unlockedSurfaces: [],
++  isFoundingCohort: false,
++  survivorWins: 0,
++  totalEchoes: 0,
++  maxReplies: 0,
++  hasFinalHourPost: false,
++  distinctCycles: 0,
++}
++
++export type RareSkinDefinition = {
++  id: RareSurfaceId
+   label: string
+-  dot: string
+-} = {
+-  id: 'newsprint',
+-  label: 'Newsprint',
+-  dot: 'bg-[#E7E5DF] border-zinc-400',
++  milestone: string
++  description: string
++  swatch: string
++  isUnlocked: (progress: UnlockProgress) => boolean
++  formatProgress: (progress: UnlockProgress) => string
++}
++
++export const RARE_SKINS: RareSkinDefinition[] = [
++  {
++    id: 'newsprint',
++    label: 'Newsprint',
++    milestone: 'Founding Cohort',
++    description: 'Post during Cycles #001–#010',
++    swatch: SURFACE_STYLES.newsprint.swatch,
++    isUnlocked: (p) => p.isFoundingCohort,
++    formatProgress: () => 'Cycles #001–#010 only',
++  },
++  {
++    id: 'gilded',
++    label: 'Gilded',
++    milestone: 'Cycle Survivor',
++    description: 'Win 1 Cycle Survivor',
++    swatch: SURFACE_STYLES.gilded.swatch,
++    isUnlocked: (p) => p.survivorWins >= GILDED_SURVIVOR_TARGET,
++    formatProgress: () => 'Survive 1 cycle',
++  },
++  {
++    id: 'ember',
++    label: 'Ember',
++    milestone: 'Resonance',
++    description: '25+ total echoes across your thoughts',
++    swatch: SURFACE_STYLES.ember.swatch,
++    isUnlocked: (p) => p.totalEchoes >= EMBER_ECHO_TARGET,
++    formatProgress: (p) =>
++      `${Math.min(EMBER_ECHO_TARGET, p.totalEchoes)} / ${EMBER_ECHO_TARGET} echoes`,
++  },
++  {
++    id: 'blueprint',
++    label: 'Blueprint',
++    milestone: 'Conversation Starter',
++    description: '10+ replies on a single thought',
++    swatch: SURFACE_STYLES.blueprint.swatch,
++    isUnlocked: (p) => p.maxReplies >= BLUEPRINT_REPLY_TARGET,
++    formatProgress: (p) =>
++      `${Math.min(BLUEPRINT_REPLY_TARGET, p.maxReplies)} / ${BLUEPRINT_REPLY_TARGET} replies`,
++  },
++  {
++    id: 'static',
++    label: 'Static',
++    milestone: 'Final Hour',
++    description: 'Post in the final hour before 00:00 UTC',
++    swatch: SURFACE_STYLES.static.swatch,
++    isUnlocked: (p) => p.hasFinalHourPost,
++    formatProgress: () => 'Post in final hour before 00:00 UTC',
++  },
++  {
++    id: 'kraft',
++    label: 'Kraft',
++    milestone: 'Regular',
++    description: 'Post across 7 distinct cycles',
++    swatch: SURFACE_STYLES.kraft.swatch,
++    isUnlocked: (p) => p.distinctCycles >= KRAFT_CYCLE_TARGET,
++    formatProgress: (p) =>
++      `${Math.min(KRAFT_CYCLE_TARGET, p.distinctCycles)} / ${KRAFT_CYCLE_TARGET} cycles`,
++  },
++  {
++    id: 'monolith',
++    label: 'Monolith',
++    milestone: '3× Survivor',
++    description: 'Win 3 Cycle Survivors',
++    swatch: SURFACE_STYLES.monolith.swatch,
++    isUnlocked: (p) => p.survivorWins >= MONOLITH_SURVIVOR_TARGET,
++    formatProgress: (p) =>
++      p.survivorWins > 0
++        ? `${Math.min(MONOLITH_SURVIVOR_TARGET, p.survivorWins)} / ${MONOLITH_SURVIVOR_TARGET} survived`
++        : 'Survive 3 cycles',
++  },
++]
++
++const RARE_SURFACE_SET = new Set<string>(RARE_SKINS.map((s) => s.id))
++
++export function isRareSurfaceId(value: unknown): value is RareSurfaceId {
++  return typeof value === 'string' && RARE_SURFACE_SET.has(value)
+ }
+ 
+-export function getAvailableSurfaces(newsprintUnlocked: boolean) {
+-  return newsprintUnlocked
+-    ? [...COMPOSER_SURFACES, NEWSPRINT_SURFACE_OPTION]
+-    : COMPOSER_SURFACES
+-}
+\ No newline at end of file
++export function computeUnlockedSurfaces(progress: UnlockProgress): RareSurfaceId[] {
++  return RARE_SKINS.filter((skin) => skin.isUnlocked(progress)).map((skin) => skin.id)
++}
++
++export function getAvailableSurfaces(
++  unlockedSurfaces: readonly SurfaceId[]
++): { id: SurfaceId; label: string; dot: string }[] {
++  const unlockedSet = new Set<SurfaceId>(unlockedSurfaces)
++  const unlockedRare = RARE_SKINS.filter((skin) => unlockedSet.has(skin.id)).map(
++    (skin) => ({
++      id: skin.id as SurfaceId,
++      label: skin.label,
++      dot: skin.swatch,
++    })
++  )
++
++  return [...COMPOSER_SURFACES, ...unlockedRare]
++}

@@ -60,9 +60,15 @@ const SURFACE_TONE: Record<SurfaceId, 'dark' | 'light'> = {
   obsidian: 'dark',
   dusk: 'dark',
   terminal: 'dark',
+  gilded: 'dark',
+  ember: 'dark',
+  blueprint: 'dark',
+  static: 'dark',
+  monolith: 'dark',
   receipt: 'light',
   sticky: 'light',
   newsprint: 'light',
+  kraft: 'light',
 }
 
 const TAG_BADGE_STYLES: Record<ThoughtTagId, { dark: string; light: string }> = {

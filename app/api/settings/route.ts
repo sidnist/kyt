@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { COMPOSER_SURFACES, FONTS } from '@/lib/surfaces'
+import { COMPOSER_SURFACES, FONTS, type SurfaceId } from '@/lib/surfaces'
+import { isRareSurfaceId } from '@/lib/unlocks'
 import { getUserUnlockStatus } from '@/lib/unlocks-server'
 import { isValidUuid, verifySameOriginRequest } from '@/lib/security'
 
@@ -72,14 +73,17 @@ export async function PATCH(request: Request) {
     .eq('user_id', user.id)
     .maybeSingle()
 
-  let default_surface = existing?.default_surface ?? 'obsidian'
-  if (BASE_SURFACES.has(body?.default_surface)) {
+  const { unlockedSurfaces } = await getUserUnlockStatus(user.id)
+  const isAllowedSurface = (val: unknown): val is SurfaceId =>
+    typeof val === 'string' &&
+    (BASE_SURFACES.has(val) || (isRareSurfaceId(val) && unlockedSurfaces.includes(val)))
+
+  let default_surface: SurfaceId = isAllowedSurface(existing?.default_surface)
+    ? existing.default_surface
+    : 'obsidian'
+
+  if (isAllowedSurface(body?.default_surface)) {
     default_surface = body.default_surface
-  } else if (body?.default_surface === 'newsprint') {
-    const { newsprintUnlocked } = await getUserUnlockStatus(user.id)
-    if (newsprintUnlocked) {
-      default_surface = 'newsprint'
-    }
   }
 
   const default_font = ALLOWED_FONTS.has(body?.default_font)

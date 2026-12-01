@@ -21,6 +21,7 @@ import {
   type FrequencyId,
 } from '@/lib/frequencies'
 import { computeThoughtTags } from '@/lib/tags'
+import type { UnlockStatus } from '@/lib/unlocks'
 import type {
   ActivityItem,
   Cycle,
@@ -59,8 +60,7 @@ export default function KytShell({
   initialRemainingInCycle,
   initialSettings,
   initialActivity,
-  newsprintUnlocked,
-  isFoundingCohort,
+  unlockStatus,
   userEmail,
   isSignedIn,
   isAdmin,
@@ -72,8 +72,7 @@ export default function KytShell({
   initialRemainingInCycle: number | null
   initialSettings: UserSettings
   initialActivity: ActivityItem[]
-  newsprintUnlocked: boolean
-  isFoundingCohort: boolean
+  unlockStatus: UnlockStatus
   userEmail: string | null
   isSignedIn: boolean
   isAdmin: boolean
@@ -137,10 +136,6 @@ export default function KytShell({
   const isFinalHour = remainingMs !== null && remainingMs > 0 && remainingMs <= 3_600_000
   const unreadCount = useMemo(
     () => activity.filter((item) => !item.is_read).length,
-    [activity]
-  )
-  const survivorWinCount = useMemo(
-    () => activity.filter((item) => item.type === 'survivor').length,
     [activity]
   )
 
@@ -672,7 +667,7 @@ export default function KytShell({
         defaultFrequency={composerFrequency}
         defaultSurface={settings.default_surface}
         defaultFont={settings.default_font}
-        newsprintUnlocked={newsprintUnlocked}
+        unlockStatus={unlockStatus}
         soundOn={settings.sound_on}
         remainingInCycle={remainingInCycle}
         onClose={() => setShowComposer(false)}
@@ -718,9 +713,7 @@ export default function KytShell({
         open={showSettings}
         userEmail={userEmail}
         settings={settings}
-        newsprintUnlocked={newsprintUnlocked}
-        isFoundingCohort={isFoundingCohort}
-        survivorWinCount={survivorWinCount}
+        unlockStatus={unlockStatus}
         onClose={() => setShowSettings(false)}
         onSettingsChange={setSettings}
         onSignOut={handleSignOut}

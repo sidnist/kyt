@@ -2,17 +2,27 @@ import { ImageResponse } from 'next/og'
 import { notFound } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
 import { isValidUuid } from '@/lib/security'
+import type { SurfaceId } from '@/lib/surfaces'
 
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
-const OG_COLORS: Record<string, { card: string; border: string; text: string; muted: string }> = {
+const OG_COLORS: Record<
+  SurfaceId,
+  { card: string; border: string; text: string; muted: string }
+> = {
   obsidian: { card: '#111114', border: '#27272A', text: '#F4F4F5', muted: '#71717A' },
   receipt: { card: '#F4F1EA', border: '#D8D1C2', text: '#18181B', muted: '#71717A' },
   sticky: { card: '#FEF08A', border: '#EAB308', text: '#18181B', muted: '#713F12' },
   dusk: { card: '#161126', border: '#4F46E5', text: '#F4F4F5', muted: '#A5B4FC' },
   terminal: { card: '#050D07', border: '#10B981', text: '#6EE7B7', muted: '#059669' },
-  newsprint: { card: '#E7E5DF', border: '#A1A1AA', text: '#18181B', muted: '#52525B' },
+  newsprint: { card: '#F3EFE6', border: '#A8A29E', text: '#1C1917', muted: '#57534E' },
+  gilded: { card: '#0E0C09', border: '#D97706', text: '#FFFBEB', muted: '#FDE68A' },
+  ember: { card: '#130B08', border: '#F97316', text: '#FFF7ED', muted: '#FDBA74' },
+  blueprint: { card: '#0A2240', border: '#7DD3FC', text: '#F0F9FF', muted: '#BAE6FD' },
+  static: { card: '#0B0A14', border: '#A78BFA', text: '#F5F3FF', muted: '#C4B5FD' },
+  kraft: { card: '#D4BC9B', border: '#8C6A43', text: '#231A10', muted: '#5A432B' },
+  monolith: { card: '#060608', border: '#A1A1AA', text: '#FFFFFF', muted: '#A1A1AA' },
 }
 
 export default async function OgImage({
@@ -36,7 +46,8 @@ export default async function OgImage({
     .eq('id', id)
     .maybeSingle()
 
-  const theme = OG_COLORS[thought?.surface ?? 'obsidian'] ?? OG_COLORS.obsidian
+  const theme =
+    OG_COLORS[(thought?.surface ?? 'obsidian') as SurfaceId] ?? OG_COLORS.obsidian
 
   return new ImageResponse(
     (

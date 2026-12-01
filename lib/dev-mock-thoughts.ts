@@ -9,6 +9,12 @@ const SURFACES: SurfaceId[] = [
   'dusk',
   'terminal',
   'newsprint',
+  'gilded',
+  'ember',
+  'blueprint',
+  'static',
+  'kraft',
+  'monolith',
 ]
 
 const FONTS: FontId[] = ['clean', 'mono', 'serif', 'loud']
@@ -34,7 +40,7 @@ export function getDevMockThoughts(): PublicThought[] {
       id: 'dev-mock-01',
       content:
         'Almost sent "never mind, forget I asked" and realized I was apologizing for caring. Glad it burns at midnight.',
-      surface: 'obsidian',
+      surface: 'gilded',
       font: 'clean',
       frequency: 'daily-prompt',
       echo_count: 54,
@@ -46,8 +52,8 @@ export function getDevMockThoughts(): PublicThought[] {
     {
       id: 'dev-mock-02',
       content:
-        'Click the heart on this sticky note once (53 -> 54) to watch it overtake #1 and swap Amplified <-> Surviving live.',
-      surface: 'sticky',
+        'Click the heart on this kraft card once (53 -> 54) to watch it overtake #1 and swap Amplified <-> Surviving live.',
+      surface: 'kraft',
       font: 'serif',
       frequency: '3am',
       echo_count: 53,
@@ -59,9 +65,9 @@ export function getDevMockThoughts(): PublicThought[] {
     {
       id: 'dev-mock-03',
       content:
-        'Most "networking" is just mutual anxiety dressed up in calendar invites.',
-      surface: 'receipt',
-      font: 'mono',
+        'Ember rare skin preview — warm radial glow unlocked at 25+ lifetime echoes.',
+      surface: 'ember',
+      font: 'clean',
       frequency: 'hot-takes',
       echo_count: 26,
       reply_count: 2,
@@ -72,9 +78,9 @@ export function getDevMockThoughts(): PublicThought[] {
     {
       id: 'dev-mock-04',
       content:
-        'Nobody warns you how quiet your phone gets once you stop being the one who texts first.',
-      surface: 'dusk',
-      font: 'clean',
+        'Blueprint rare skin preview — architectural grid unlocked by 10+ replies on a single thought.',
+      surface: 'blueprint',
+      font: 'mono',
       frequency: '3am',
       echo_count: 21,
       reply_count: 1,
@@ -85,7 +91,7 @@ export function getDevMockThoughts(): PublicThought[] {
     {
       id: 'dev-mock-05',
       content:
-        'Newsprint surface check: top 10% echoed post testing light-surface emerald badge contrast.',
+        'Newsprint rare skin preview: Founding Cohort surface with subtle paper grain.',
       surface: 'newsprint',
       font: 'serif',
       frequency: 'daily-prompt',
@@ -98,8 +104,8 @@ export function getDevMockThoughts(): PublicThought[] {
     {
       id: 'dev-mock-06',
       content:
-        '> deployed on friday, closed laptop, walked into the woods. zero regrets.',
-      surface: 'terminal',
+        'Static rare skin preview — CRT scanlines unlocked by posting in the final hour before 00:00 UTC.',
+      surface: 'static',
       font: 'mono',
       frequency: 'unfiltered',
       echo_count: 14,
@@ -110,8 +116,8 @@ export function getDevMockThoughts(): PublicThought[] {
     },
     {
       id: 'dev-mock-07',
-      content: 'CEREAL IS SOUP AND I AM DONE PRETENDING OTHERWISE',
-      surface: 'obsidian',
+      content: 'MONOLITH RARE SKIN — 3X CYCLE SURVIVOR OBSIDIAN SHEEN',
+      surface: 'monolith',
       font: 'loud',
       frequency: 'hot-takes',
       echo_count: 2,
