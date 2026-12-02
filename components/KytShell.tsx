@@ -327,6 +327,45 @@ export default function KytShell({
     setActivity((prev) => prev.map((item) => ({ ...item, is_read: true })))
   }, [])
 
+  async function handleDismissNotification(id: string) {
+    const prev = activity
+    setActivity((current) => current.filter((item) => item.id !== id))
+    if (isDevMock || id.startsWith('dev-mock-')) return
+
+    try {
+      const res = await fetch('/api/notifications', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      })
+      if (!res.ok) {
+        setActivity(prev)
+      }
+    } catch {
+      setActivity(prev)
+    }
+  }
+
+  async function handleClearAllNotifications() {
+    const prev = activity
+    if (prev.length === 0) return
+    setActivity([])
+    if (isDevMock || prev.every((item) => item.id.startsWith('dev-mock-'))) return
+
+    try {
+      const res = await fetch('/api/notifications', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ all: true }),
+      })
+      if (!res.ok) {
+        setActivity(prev)
+      }
+    } catch {
+      setActivity(prev)
+    }
+  }
+
   function handleSelectNotificationThought(thoughtId: string) {
     const liveMatch = thoughts.find((t) => t.id === thoughtId)
     setShowActivity(false)
@@ -390,7 +429,16 @@ export default function KytShell({
       setCurrentUnlocks(nextUnlocks)
     }
     if (Array.isArray(newNotifications) && newNotifications.length > 0) {
-      setActivity((prev) => [...newNotifications, ...prev].slice(0, 30))
+      setActivity((prev) => {
+        const seenIds = new Set<string>()
+        return [...newNotifications, ...prev]
+          .filter((item) => {
+            if (seenIds.has(item.id)) return false
+            seenIds.add(item.id)
+            return true
+          })
+          .slice(0, 30)
+      })
     }
   }
 
@@ -1008,6 +1056,8 @@ export default function KytShell({
         onClose={() => setShowActivity(false)}
         onMarkedRead={handleMarkedRead}
         onSelectThought={handleSelectNotificationThought}
+        onDismiss={handleDismissNotification}
+        onClearAll={handleClearAllNotifications}
         onSelectSkin={
           isSignedIn
             ? () => {

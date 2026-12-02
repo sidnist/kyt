@@ -81,6 +81,7 @@ export default async function HomePage({
           .from('notifications')
           .select('id, type, thought_id, title, body, is_read, created_at')
           .eq('user_id', user.id)
+          .is('dismissed_at', null)
           .order('created_at', { ascending: false })
           .limit(30)
       : Promise.resolve({ data: null }),
@@ -148,7 +149,14 @@ export default async function HomePage({
       unlockStatus.unlockedSurfaces
     )
     if (newSkinNotifs.length > 0) {
-      initialActivity = [...newSkinNotifs, ...initialActivity].slice(0, 30)
+      const seenIds = new Set<string>()
+      initialActivity = [...newSkinNotifs, ...initialActivity]
+        .filter((item) => {
+          if (seenIds.has(item.id)) return false
+          seenIds.add(item.id)
+          return true
+        })
+        .slice(0, 30)
     }
   }
 

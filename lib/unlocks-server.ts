@@ -217,15 +217,14 @@ export async function syncSkinUnlockNotifications(
 
   const admin = createAdminClient()
 
+  // Avoid .in('title', [...]) with spaces because postgrest-js leaves values without
+  // commas/parens unquoted in URLSearchParams; match the space-free prefix instead.
   const { data: existing, error: fetchError } = await admin
     .from('notifications')
     .select('title')
     .eq('user_id', userId)
     .eq('type', 'milestone')
-    .in(
-      'title',
-      candidates.map((c) => c.title)
-    )
+    .like('title', 'Unlocked%')
 
   if (fetchError) {
     console.error('[kyt] Skin notification lookup error:', fetchError)
@@ -241,23 +240,35 @@ export async function syncSkinUnlockNotifications(
   const missing = candidates.filter((c) => !existingTitles.has(c.title))
   if (missing.length === 0) return []
 
-  const { data: inserted, error: insertError } = await admin
-    .from('notifications')
-    .insert(
-      missing.map((c) => ({
+  const inserted: ActivityItem[] = []
+
+  // Insert each missing skin individually (at most 7) and ignore Postgres 23505
+  // from the partial unique index so concurrent requests never abort sibling skins or throw.
+  for (const item of missing) {
+    const { data, error: insertError } = await admin
+      .from('notifications')
+      .insert({
         user_id: userId,
         type: 'milestone',
         thought_id: null,
-        title: c.title,
-        body: c.body,
-      }))
-    )
-    .select('id, type, thought_id, title, body, is_read, created_at')
+        title: item.title,
+        body: item.body,
+      })
+      .select('id, type, thought_id, title, body, is_read, created_at')
+      .maybeSingle()
 
-  if (insertError) {
-    console.error('[kyt] Skin notification insert error:', insertError)
-    return []
+    if (insertError) {
+      if (insertError.code === '23505') {
+        continue
+      }
+      console.error('[kyt] Skin notification insert error:', insertError)
+      continue
+    }
+
+    if (data) {
+      inserted.push(data as ActivityItem)
+    }
   }
 
-  return (inserted ?? []) as ActivityItem[]
+  return inserted
 }

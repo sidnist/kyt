@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { AnimatePresence, motion, type PanInfo } from 'framer-motion'
 import { Bell, Heart, MessageCircle, Sparkles, Trophy, X } from 'lucide-react'
 import { findSkinForNotificationTitle } from '@/lib/unlocks'
 import type { ActivityItem } from '@/lib/types'
@@ -14,6 +14,22 @@ function timeAgo(iso: string) {
   return `${Math.floor(hrs / 24)}d`
 }
 
+function subscribeCoarsePointer(onStoreChange: () => void) {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {}
+  const mq = window.matchMedia('(pointer: coarse)')
+  mq.addEventListener('change', onStoreChange)
+  return () => mq.removeEventListener('change', onStoreChange)
+}
+
+function getCoarsePointerSnapshot() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false
+  return window.matchMedia('(pointer: coarse)').matches
+}
+
+function getServerCoarsePointer() {
+  return false
+}
+
 export default function ActivityDrawer({
   open,
   items,
@@ -21,6 +37,8 @@ export default function ActivityDrawer({
   onMarkedRead,
   onSelectThought,
   onSelectSkin,
+  onDismiss,
+  onClearAll,
 }: {
   open: boolean
   items: ActivityItem[]
@@ -28,11 +46,19 @@ export default function ActivityDrawer({
   onMarkedRead: () => void
   onSelectThought: (thoughtId: string) => void
   onSelectSkin?: () => void
+  onDismiss: (id: string) => void
+  onClearAll: () => void
 }) {
   const hasUnread = items.some((item) => !item.is_read)
   const isDevMock =
     process.env.NODE_ENV === 'development' &&
     items.some((item) => item.id.startsWith('dev-mock-'))
+  const isTouchPointer = useSyncExternalStore(
+    subscribeCoarsePointer,
+    getCoarsePointerSnapshot,
+    getServerCoarsePointer
+  )
+  const draggedIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (!open || !hasUnread || isDevMock) return
@@ -51,6 +77,17 @@ export default function ActivityDrawer({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [open, onClose])
+
+  function handleDragEnd(itemId: string, info: PanInfo) {
+    if (info.offset.x < -75 || info.velocity.x < -500) {
+      onDismiss(itemId)
+    }
+    setTimeout(() => {
+      if (draggedIdRef.current === itemId) {
+        draggedIdRef.current = null
+      }
+    }, 120)
+  }
 
   return (
     <AnimatePresence>
@@ -77,17 +114,28 @@ export default function ActivityDrawer({
                   Activity
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 p-1 cursor-pointer"
-                aria-label="Close activity"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-3">
+                {items.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={onClearAll}
+                    className="text-[11px] font-mono text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 transition cursor-pointer"
+                  >
+                    clear all
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 p-1 cursor-pointer"
+                  aria-label="Close activity"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2.5">
+            <div className="flex-1 overflow-y-auto px-5 py-4">
               {items.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white/60 dark:bg-transparent p-8 text-center space-y-1.5">
                   <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
@@ -98,81 +146,120 @@ export default function ActivityDrawer({
                   </p>
                 </div>
               ) : (
-                items.map((item) => {
-                  const unlockedSkin =
-                    item.type === 'milestone'
-                      ? findSkinForNotificationTitle(item.title)
-                      : null
-                  const Icon = unlockedSkin
-                    ? Sparkles
-                    : item.type === 'survivor'
-                      ? Trophy
-                      : item.type === 'milestone'
-                        ? Heart
-                        : MessageCircle
-                  const iconColor = unlockedSkin
-                    ? 'text-violet-600 dark:text-violet-400'
-                    : item.type === 'survivor'
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : item.type === 'milestone'
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : 'text-zinc-600 dark:text-zinc-300'
-                  const isClickable = Boolean(
-                    item.thought_id || (unlockedSkin && onSelectSkin)
-                  )
+                <AnimatePresence initial={false}>
+                  {items.map((item) => {
+                    const unlockedSkin =
+                      item.type === 'milestone'
+                        ? findSkinForNotificationTitle(item.title)
+                        : null
+                    const Icon = unlockedSkin
+                      ? Sparkles
+                      : item.type === 'survivor'
+                        ? Trophy
+                        : item.type === 'milestone'
+                          ? Heart
+                          : MessageCircle
+                    const iconColor = unlockedSkin
+                      ? 'text-violet-600 dark:text-violet-400'
+                      : item.type === 'survivor'
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : item.type === 'milestone'
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : 'text-zinc-600 dark:text-zinc-300'
+                    const isClickable = Boolean(
+                      item.thought_id || (unlockedSkin && onSelectSkin)
+                    )
 
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        if (item.thought_id) {
-                          onSelectThought(item.thought_id)
-                        } else if (unlockedSkin && onSelectSkin) {
-                          onSelectSkin()
-                        }
-                      }}
-                      className={`w-full text-left rounded-2xl border p-3.5 transition ${
-                        isClickable
-                          ? 'cursor-pointer hover:border-stone-400 dark:hover:border-zinc-700'
-                          : 'cursor-default'
-                      } ${
-                        !item.is_read
-                          ? 'bg-white border-stone-300 shadow-xs dark:shadow-none dark:bg-zinc-900/80 dark:border-zinc-700'
-                          : 'bg-[#F4F2EC] border-stone-200 dark:bg-[#141418] dark:border-zinc-800/70'
-                      }`}
-                    >
-                      <div className="flex items-start gap-3">
-                        {unlockedSkin && (
-                          <span
-                            className={`mt-0.5 w-8 h-8 rounded-lg border shrink-0 ${unlockedSkin.swatch}`}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <div className="flex-1 min-w-0 space-y-1.5">
-                          <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                            <span className="flex items-center gap-1.5 text-zinc-900 dark:text-zinc-100 font-medium min-w-0">
-                              <Icon className={`w-3.5 h-3.5 shrink-0 ${iconColor}`} />
-                              <span className="truncate">{item.title}</span>
-                              {!item.is_read && (
+                    return (
+                      <motion.div
+                        key={item.id}
+                        layout="position"
+                        initial={{ opacity: 1, x: 0 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -40, height: 0, marginBottom: 0 }}
+                        transition={{ duration: 0.2, ease: 'easeOut' }}
+                        drag={isTouchPointer ? 'x' : false}
+                        dragDirectionLock={isTouchPointer}
+                        dragConstraints={{ left: -120, right: 0 }}
+                        dragElastic={{ left: 0.2, right: 0.05 }}
+                        dragSnapToOrigin
+                        onDragStart={() => {
+                          draggedIdRef.current = item.id
+                        }}
+                        onDragEnd={(_, info) => handleDragEnd(item.id, info)}
+                        className="mb-2.5 last:mb-0 overflow-hidden"
+                      >
+                        <div
+                          className={`group relative rounded-2xl border transition ${
+                            isClickable
+                              ? 'hover:border-stone-400 dark:hover:border-zinc-700'
+                              : ''
+                          } ${
+                            !item.is_read
+                              ? 'bg-white border-stone-300 shadow-xs dark:shadow-none dark:bg-zinc-900/80 dark:border-zinc-700'
+                              : 'bg-[#F4F2EC] border-stone-200 dark:bg-[#141418] dark:border-zinc-800/70'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (draggedIdRef.current === item.id) return
+                              if (item.thought_id) {
+                                onSelectThought(item.thought_id)
+                              } else if (unlockedSkin && onSelectSkin) {
+                                onSelectSkin()
+                              }
+                            }}
+                            className={`w-full text-left p-3.5 pr-10 ${
+                              isClickable ? 'cursor-pointer' : 'cursor-default'
+                            }`}
+                          >
+                            <div className="flex items-start gap-3">
+                              {unlockedSkin && (
                                 <span
-                                  className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"
-                                  aria-label="Unread"
+                                  className={`mt-0.5 w-8 h-8 rounded-lg border shrink-0 ${unlockedSkin.swatch}`}
+                                  aria-hidden="true"
                                 />
                               )}
-                            </span>
-                            <span className="text-zinc-500 shrink-0">
-                              {timeAgo(item.created_at)}
-                            </span>
-                          </div>
-                          <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-2">
-                            {item.body}
-                          </p>
+                              <div className="flex-1 min-w-0 space-y-1.5">
+                                <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                                  <span className="flex items-center gap-1.5 text-zinc-900 dark:text-zinc-100 font-medium min-w-0">
+                                    <Icon className={`w-3.5 h-3.5 shrink-0 ${iconColor}`} />
+                                    <span className="truncate">{item.title}</span>
+                                    {!item.is_read && (
+                                      <span
+                                        className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"
+                                        aria-label="Unread"
+                                      />
+                                    )}
+                                  </span>
+                                  <span className="text-zinc-500 shrink-0">
+                                    {timeAgo(item.created_at)}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-2">
+                                  {item.body}
+                                </p>
+                              </div>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              onDismiss(item.id)
+                            }}
+                            aria-label="Dismiss notification"
+                            className="absolute top-2.5 right-2.5 p-1 rounded-full text-zinc-500 opacity-60 sm:opacity-40 sm:group-hover:opacity-100 hover:opacity-100 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-stone-200/70 dark:hover:bg-zinc-800 transition cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-                      </div>
-                    </button>
-                  )
-                })
+                      </motion.div>
+                    )
+                  })}
+                </AnimatePresence>
               )}
             </div>
           </motion.div>
