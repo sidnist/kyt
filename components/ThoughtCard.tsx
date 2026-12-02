@@ -24,6 +24,7 @@ import {
   type ThoughtTagId,
 } from '@/lib/tags'
 import type { PublicThought } from '@/lib/types'
+import FormattedText from './FormattedText'
 
 const TAG_ICONS: Record<ThoughtTagId, LucideIcon> = {
   surviving: Trophy,
@@ -181,7 +182,9 @@ export default function ThoughtCard({
         {reported && <span className="text-rose-500 uppercase">reported</span>}
       </div>
 
-      <p className={`whitespace-pre-wrap break-words ${fontClass}`}>{thought.content}</p>
+      <p className={`whitespace-pre-wrap break-words ${fontClass}`}>
+        <FormattedText text={thought.content} />
+      </p>
 
       {/* Footer actions */}
       <div

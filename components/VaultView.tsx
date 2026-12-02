@@ -6,6 +6,7 @@ import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/s
 import { FREQUENCY_MAP, type FrequencyId } from '@/lib/frequencies'
 import type { Survivor, VaultThought } from '@/lib/types'
 import MasonryColumns, { estimateThoughtHeight } from './MasonryColumns'
+import FormattedText from './FormattedText'
 
 function estimateVaultCardHeight(thought: VaultThought) {
   return estimateThoughtHeight({ content: thought.content, font: thought.font })
@@ -176,7 +177,7 @@ export default function VaultView({
                       </div>
 
                       <p className={`whitespace-pre-wrap break-words ${fontClass}`}>
-                        {t.content}
+                        <FormattedText text={t.content} />
                       </p>
 
                       <div
@@ -275,7 +276,7 @@ export default function VaultView({
                 </p>
 
                 <p className={`whitespace-pre-wrap break-words ${fontClass}`}>
-                  {s.content}
+                  <FormattedText text={s.content} />
                 </p>
 
                 <div

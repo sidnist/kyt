@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Check, Copy, Download, Share2, X } from 'lucide-react'
 import type { PublicThought } from '@/lib/types'
 import type { FontId, SurfaceId } from '@/lib/surfaces'
+import { parseInlineFormat } from '@/lib/inlineFormat'
 
 const CANVAS_THEMES: Record<
   SurfaceId,
@@ -102,35 +103,110 @@ const CANVAS_THEMES: Record<
   },
 }
 
-function getCanvasFont(font: FontId) {
+type CanvasFontConfig = {
+  weight: string
+  size: number
+  family: string
+  lineHeight: number
+  uppercase: boolean
+}
+
+type CanvasRun = {
+  text: string
+  italic: boolean
+  strike: boolean
+  width: number
+}
+
+function getCanvasFont(font: FontId): CanvasFontConfig {
   switch (font) {
     case 'mono':
-      return { font: '500 44px monospace', lineHeight: 66, uppercase: false }
+      return { weight: '500', size: 44, family: 'monospace', lineHeight: 66, uppercase: false }
     case 'serif':
-      return { font: '400 62px Georgia, serif', lineHeight: 82, uppercase: false }
+      return { weight: '400', size: 62, family: 'Georgia, serif', lineHeight: 82, uppercase: false }
     case 'loud':
-      return { font: '700 60px sans-serif', lineHeight: 74, uppercase: true }
+      return { weight: '700', size: 60, family: 'sans-serif', lineHeight: 74, uppercase: true }
     default:
-      return { font: '500 48px system-ui, sans-serif', lineHeight: 68, uppercase: false }
+      return { weight: '500', size: 48, family: 'system-ui, sans-serif', lineHeight: 68, uppercase: false }
   }
 }
 
-function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
-  const lines: string[] = []
-  for (const paragraph of text.split('\n')) {
-    const words = paragraph.split(' ')
-    let current = ''
-    for (const word of words) {
-      const test = current ? `${current} ${word}` : word
-      if (ctx.measureText(test).width > maxWidth && current) {
-        lines.push(current)
-        current = word
-      } else {
-        current = test
+function buildCanvasFont(typo: CanvasFontConfig, italic: boolean): string {
+  return `${italic ? 'italic ' : ''}${typo.weight} ${typo.size}px ${typo.family}`
+}
+
+function wrapFormattedLines(
+  ctx: CanvasRenderingContext2D,
+  content: string,
+  typo: CanvasFontConfig,
+  maxWidth: number
+): CanvasRun[][] {
+  const segments = parseInlineFormat(content)
+  const paragraphs: { text: string; italic: boolean; strike: boolean }[][] = [[]]
+
+  for (const seg of segments) {
+    const parts = seg.text.split('\n')
+    for (let i = 0; i < parts.length; i++) {
+      if (i > 0) {
+        paragraphs.push([])
+      }
+      if (parts[i].length > 0) {
+        paragraphs[paragraphs.length - 1].push({
+          text: typo.uppercase ? parts[i].toUpperCase() : parts[i],
+          italic: seg.italic,
+          strike: seg.strike,
+        })
       }
     }
-    lines.push(current)
   }
+
+  const lines: CanvasRun[][] = []
+
+  for (const paragraph of paragraphs) {
+    if (paragraph.length === 0) {
+      lines.push([])
+      continue
+    }
+
+    let currentLine: CanvasRun[] = []
+    let currentWidth = 0
+
+    for (const seg of paragraph) {
+      const pieces = seg.text.split(/(\s+)/)
+      ctx.font = buildCanvasFont(typo, seg.italic)
+
+      for (const piece of pieces) {
+        if (!piece) continue
+        const isSpace = /^\s+$/.test(piece)
+        if (currentLine.length === 0 && isSpace) continue
+
+        const width = ctx.measureText(piece).width
+        if (currentLine.length > 0 && currentWidth + width > maxWidth && !isSpace) {
+          while (
+            currentLine.length > 0 &&
+            /^\s+$/.test(currentLine[currentLine.length - 1].text)
+          ) {
+            currentLine.pop()
+          }
+          lines.push(currentLine)
+          currentLine = [{ text: piece, italic: seg.italic, strike: seg.strike, width }]
+          currentWidth = width
+        } else {
+          currentLine.push({ text: piece, italic: seg.italic, strike: seg.strike, width })
+          currentWidth += width
+        }
+      }
+    }
+
+    while (
+      currentLine.length > 0 &&
+      /^\s+$/.test(currentLine[currentLine.length - 1].text)
+    ) {
+      currentLine.pop()
+    }
+    lines.push(currentLine)
+  }
+
   return lines.slice(0, 12)
 }
 
@@ -203,15 +279,35 @@ export default function ShareModal({
 
     // Thought content
     const typo = getCanvasFont(thought.font)
-    ctx.fillStyle = theme.text
-    ctx.font = typo.font
-    const displayContent = typo.uppercase ? thought.content.toUpperCase() : thought.content
-    const lines = wrapLines(ctx, displayContent, cardW - 128)
+    const lines = wrapFormattedLines(ctx, thought.content, typo, cardW - 128)
     const blockHeight = lines.length * typo.lineHeight
     let startY = cardY + Math.max(150, (cardH - 180 - blockHeight) / 2 + 50)
+    const strikeOffsetY = typo.size * (typo.uppercase ? 0.36 : 0.32)
+    const strikeLineWidth = Math.max(2, Math.round(typo.size * 0.055))
 
     for (const line of lines) {
-      ctx.fillText(line, cardX + 64, startY)
+      let cursorX = cardX + 64
+      for (const run of line) {
+        ctx.save()
+        ctx.font = buildCanvasFont(typo, run.italic)
+        ctx.fillStyle = theme.text
+        ctx.globalAlpha = run.strike ? 0.75 : 1
+        ctx.fillText(run.text, cursorX, startY)
+
+        if (run.strike) {
+          ctx.globalAlpha = 0.65
+          ctx.strokeStyle = theme.text
+          ctx.lineWidth = strikeLineWidth
+          const strikeY = startY - strikeOffsetY
+          ctx.beginPath()
+          ctx.moveTo(cursorX, strikeY)
+          ctx.lineTo(cursorX + run.width, strikeY)
+          ctx.stroke()
+        }
+
+        ctx.restore()
+        cursorX += run.width
+      }
       startY += typo.lineHeight
     }
 

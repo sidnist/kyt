@@ -2,9 +2,22 @@ import type { Metadata, Viewport } from 'next'
 import { Plus_Jakarta_Sans, JetBrains_Mono, Instrument_Serif, Oswald } from 'next/font/google'
 import './globals.css'
 
-const jakarta = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-jakarta' })
-const jetbrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains' })
-const instrument = Instrument_Serif({ weight: '400', subsets: ['latin'], variable: '--font-instrument' })
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  style: ['normal', 'italic'],
+  variable: '--font-jakarta',
+})
+const jetbrains = JetBrains_Mono({
+  subsets: ['latin'],
+  style: ['normal', 'italic'],
+  variable: '--font-jetbrains',
+})
+const instrument = Instrument_Serif({
+  weight: '400',
+  style: ['normal', 'italic'],
+  subsets: ['latin'],
+  variable: '--font-instrument',
+})
 const oswald = Oswald({ subsets: ['latin'], variable: '--font-oswald' })
 
 export const metadata: Metadata = {

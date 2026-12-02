@@ -8,6 +8,7 @@ import {
   Bell,
   Clock,
   Flame,
+  Info,
   Lock,
   Moon,
   Plus,
@@ -39,6 +40,7 @@ import type {
   VaultThought,
 } from '@/lib/types'
 import SignInModal from './SignInModal'
+import InfoModal from './InfoModal'
 import ComposerDrawer from './ComposerDrawer'
 import ThoughtCard from './ThoughtCard'
 import MasonryColumns, { estimateThoughtHeight } from './MasonryColumns'
@@ -47,6 +49,8 @@ import VaultView from './VaultView'
 import ShareModal from './ShareModal'
 import ActivityDrawer from './ActivityDrawer'
 import SettingsDrawer from './SettingsDrawer'
+
+const INTRO_SEEN_KEY = 'kyt-intro-seen'
 
 function getRemainingMs(endsAt?: string) {
   if (!endsAt) return null
@@ -104,6 +108,8 @@ export default function KytShell({
   const [composerFrequency, setComposerFrequency] = useState<FrequencyId>('daily-prompt')
   const [sortBy, setSortBy] = useState<'fresh' | 'top'>('fresh')
   const [showAuth, setShowAuth] = useState(false)
+  const [showInfo, setShowInfo] = useState(false)
+  const [infoOpenedManually, setInfoOpenedManually] = useState(false)
   const [showComposer, setShowComposer] = useState(false)
   const [showActivity, setShowActivity] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -155,6 +161,7 @@ export default function KytShell({
     showComposer ||
     showSettings ||
     showActivity ||
+    showInfo ||
     Boolean(activeThread) ||
     Boolean(shareThought) ||
     showAuth
@@ -205,6 +212,56 @@ export default function KytShell({
     process.env.NODE_ENV === 'development' &&
     (thoughts.some((t) => t.id.startsWith('dev-mock-')) ||
       activity.some((a) => a.id.startsWith('dev-mock-')))
+
+  useEffect(() => {
+    const forceDevIntro =
+      process.env.NODE_ENV === 'development' &&
+      typeof window !== 'undefined' &&
+      window.location.search.includes('mock_intro=1')
+
+    if (forceDevIntro) {
+      setInfoOpenedManually(false)
+      setShowInfo(true)
+      return
+    }
+
+    if (isSignedIn || isDevMock) return
+
+    try {
+      if (localStorage.getItem(INTRO_SEEN_KEY) !== '1') {
+        setInfoOpenedManually(false)
+        setShowInfo(true)
+      }
+    } catch {
+      // Ignore storage blocks in private browsing
+    }
+    // Run once after client mount to avoid SSR hydration mismatches
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_SEEN_KEY, '1')
+    } catch {
+      // Ignore storage blocks in private browsing
+    }
+  }
+
+  function handleCloseInfo() {
+    markIntroSeen()
+    setShowInfo(false)
+  }
+
+  function handleOpenInfoManually() {
+    setInfoOpenedManually(true)
+    setShowInfo(true)
+  }
+
+  function handleInfoSignIn() {
+    markIntroSeen()
+    setShowInfo(false)
+    setShowAuth(true)
+  }
 
   const isFinalHour = remainingMs !== null && remainingMs > 0 && remainingMs <= 3_600_000
   const unreadCount = useMemo(
@@ -505,7 +562,7 @@ export default function KytShell({
 
           <footer className="mt-4 pt-3 border-t border-stone-200/90 dark:border-zinc-900/80 flex items-center justify-between font-mono text-[10px] text-zinc-500 dark:text-zinc-600">
             <span>© {new Date().getFullYear()} kyt</span>
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <a href="/privacy" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
                 privacy
               </a>
@@ -513,16 +570,27 @@ export default function KytShell({
               <a href="/terms" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
                 terms
               </a>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label="Toggle color theme"
-                title="Toggle color theme"
-                className="ml-0.5 p-1.5 rounded-full bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:border-stone-300 dark:hover:border-zinc-700 transition cursor-pointer"
-              >
-                <Sun className="w-3.5 h-3.5 hidden dark:block" />
-                <Moon className="w-3.5 h-3.5 block dark:hidden" />
-              </button>
+              <div className="flex items-center gap-1 ml-0.5">
+                <button
+                  type="button"
+                  onClick={handleOpenInfoManually}
+                  aria-label="About kyt"
+                  title="About kyt"
+                  className="p-1.5 rounded-full bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:border-stone-300 dark:hover:border-zinc-700 transition cursor-pointer"
+                >
+                  <Info className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label="Toggle color theme"
+                  title="Toggle color theme"
+                  className="p-1.5 rounded-full bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:border-stone-300 dark:hover:border-zinc-700 transition cursor-pointer"
+                >
+                  <Sun className="w-3.5 h-3.5 hidden dark:block" />
+                  <Moon className="w-3.5 h-3.5 block dark:hidden" />
+                </button>
+              </div>
             </div>
           </footer>
         </div>
@@ -531,11 +599,11 @@ export default function KytShell({
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Mobile & Tablet Header */}
-        <header className="lg:hidden sticky top-0 z-30 bg-[#FAF9F6]/90 dark:bg-[#09090B]/90 backdrop-blur-md border-b border-stone-200/90 dark:border-zinc-900 px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <img src="/logo.svg" alt="kyt" className="w-7 h-7 rounded-md" />
+        <header className="lg:hidden sticky top-0 z-30 bg-[#FAF9F6]/90 dark:bg-[#09090B]/90 backdrop-blur-md border-b border-stone-200/90 dark:border-zinc-900 px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <img src="/logo.svg" alt="kyt" className="w-7 h-7 rounded-md shrink-0" />
             <span
-              className={`text-[11px] font-mono px-2 py-0.5 rounded-full border ${
+              className={`text-[11px] font-mono px-2 py-0.5 rounded-full border whitespace-nowrap ${
                 isFinalHour
                   ? 'bg-amber-500/15 border-amber-600/35 text-amber-900 dark:bg-amber-500/15 dark:border-amber-500/40 dark:text-amber-300'
                   : 'bg-white border-stone-200 text-zinc-600 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-400'
@@ -546,7 +614,15 @@ export default function KytShell({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleOpenInfoManually}
+              className="p-2 rounded-full bg-white dark:bg-zinc-900/80 border border-stone-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition cursor-pointer"
+              aria-label="About kyt"
+            >
+              <Info className="w-3.5 h-3.5" />
+            </button>
             <button
               type="button"
               onClick={toggleTheme}
@@ -878,6 +954,14 @@ export default function KytShell({
       </nav>
 
       <SignInModal open={showAuth} onClose={() => setShowAuth(false)} />
+
+      <InfoModal
+        open={showInfo}
+        isSignedIn={isSignedIn}
+        openedManually={infoOpenedManually}
+        onClose={handleCloseInfo}
+        onSignIn={handleInfoSignIn}
+      />
 
       <ComposerDrawer
         open={showComposer}

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUp, X } from 'lucide-react'
 import type { PublicThought } from '@/lib/types'
+import FormattedText from './FormattedText'
 
 type PublicReply = {
   id: string
@@ -133,8 +134,8 @@ export default function ReplyDrawer({
               <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-zinc-900 text-white dark:bg-zinc-800 dark:text-zinc-200">
                 OP
               </span>
-              <p className="text-sm text-zinc-900 dark:text-zinc-200 leading-relaxed">
-                {thought.content}
+              <p className="text-sm text-zinc-900 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap break-words">
+                <FormattedText text={thought.content} />
               </p>
             </div>
 
@@ -166,8 +167,8 @@ export default function ReplyDrawer({
                       </span>
                       {r.is_mine && <span className="text-zinc-500">you</span>}
                     </div>
-                    <p className="text-sm text-zinc-900 dark:text-zinc-200 leading-relaxed break-words">
-                      {r.content}
+                    <p className="text-sm text-zinc-900 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap break-words">
+                      <FormattedText text={r.content} />
                     </p>
                   </div>
                 ))

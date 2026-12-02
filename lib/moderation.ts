@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { stripInlineFormat } from '@/lib/inlineFormat'
 
 export type ModerationDecision = 'allow' | 'quarantine' | 'block'
 
@@ -100,7 +101,7 @@ function containsPaymentCard(text: string): boolean {
   return false
 }
 
-export function checkUrlsAndPii(text: string): ModerationResult | null {
+function checkUrlsAndPiiSingle(text: string): ModerationResult | null {
   if (EMAIL_RE.test(text) || SSN_RE.test(text) || containsPaymentCard(text) || containsPhoneNumber(text)) {
     return {
       decision: 'block',
@@ -119,6 +120,18 @@ export function checkUrlsAndPii(text: string): ModerationResult | null {
       scores: {},
       reason: 'Links and URLs are not allowed — keep it pure text.',
     }
+  }
+
+  return null
+}
+
+export function checkUrlsAndPii(text: string): ModerationResult | null {
+  const directMatch = checkUrlsAndPiiSingle(text)
+  if (directMatch) return directMatch
+
+  const stripped = stripInlineFormat(text)
+  if (stripped !== text) {
+    return checkUrlsAndPiiSingle(stripped)
   }
 
   return null

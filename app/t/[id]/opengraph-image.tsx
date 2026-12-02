@@ -2,6 +2,7 @@ import { ImageResponse } from 'next/og'
 import { notFound } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
 import { isValidUuid } from '@/lib/security'
+import { stripInlineFormat } from '@/lib/inlineFormat'
 import type { SurfaceId } from '@/lib/surfaces'
 
 export const size = { width: 1200, height: 630 }
@@ -101,7 +102,7 @@ export default async function OgImage({
             }}
           >
             {thought
-              ? thought.content.slice(0, 220)
+              ? stripInlineFormat(thought.content).slice(0, 220)
               : 'This thought vanished in the 24h wipe. Key yours before midnight.'}
           </div>
 

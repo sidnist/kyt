@@ -1,3 +1,5 @@
+import { stripInlineFormat } from './inlineFormat'
+
 const BASE_CARD_HEIGHT = 120
 const CARD_VERTICAL_GAP = 14
 
@@ -10,7 +12,8 @@ export function estimateThoughtHeight(thought: {
   const charsPerLine = font === 'loud' ? 28 : font === 'mono' ? 32 : 38
   const lineHeight = font === 'loud' ? 28 : 24
 
-  const paragraphs = thought.content.split('\n')
+  const visibleContent = stripInlineFormat(thought.content)
+  const paragraphs = visibleContent.split('\n')
   let totalLines = 0
   for (const paragraph of paragraphs) {
     totalLines += Math.max(1, Math.ceil(paragraph.length / charsPerLine))

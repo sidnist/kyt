@@ -4,7 +4,9 @@ import type { Metadata } from 'next'
 import { ArrowRight, Flame, Heart, MessageCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { isValidUuid } from '@/lib/security'
+import { stripInlineFormat } from '@/lib/inlineFormat'
 import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/surfaces'
+import FormattedText from '@/components/FormattedText'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,7 +37,7 @@ export async function generateMetadata({
     }
   }
 
-  const snippet = thought.content.slice(0, 120)
+  const snippet = stripInlineFormat(thought.content).slice(0, 120)
   return {
     title: `"${snippet}" — kyt`,
     description: 'Anonymous thought. Vanishes at 00:00 UTC — key yours before the wipe.',
@@ -111,7 +113,9 @@ export default async function SharedThoughtPage({
         <article
           className={`rounded-2xl border p-5 space-y-4 shadow-sm dark:shadow-none ${styles.card}`}
         >
-          <p className={`whitespace-pre-wrap break-words ${fontClass}`}>{thought.content}</p>
+          <p className={`whitespace-pre-wrap break-words ${fontClass}`}>
+            <FormattedText text={thought.content} />
+          </p>
           <div
             className={`pt-3 border-t flex items-center justify-between font-mono text-xs ${styles.divider} ${styles.muted}`}
           >
