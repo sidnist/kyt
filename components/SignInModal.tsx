@@ -27,15 +27,15 @@ export default function SignInModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-      <div className="w-full max-w-[390px] bg-[#111114] border border-zinc-800 rounded-2xl p-6 space-y-5">
+    <div className="fixed inset-0 z-50 bg-black/45 dark:bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+      <div className="w-full max-w-[390px] bg-[#FAF9F6] dark:bg-[#0E0E11] border border-stone-300/90 dark:border-zinc-800 rounded-2xl p-6 space-y-5 shadow-2xl">
         <div className="flex items-center justify-between">
-          <span className="font-mono text-xs tracking-widest text-zinc-400 uppercase">
+          <span className="font-mono text-xs tracking-widest text-zinc-600 dark:text-zinc-400 uppercase">
             Enter the board
           </span>
           <button
             onClick={onClose}
-            className="text-zinc-500 hover:text-zinc-200 p-1"
+            className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 p-1 cursor-pointer"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -43,10 +43,10 @@ export default function SignInModal({
         </div>
 
         <div className="space-y-1.5">
-          <h2 className="text-xl font-semibold tracking-tight">
+          <h2 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-white">
             Anonymous publicly. Saved privately.
           </h2>
-          <p className="text-sm text-zinc-400 leading-relaxed">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
             Your name is never shown on any post or reply. Sign in to post, echo,
             and keep your own Private Vault after the 24h wipe.
           </p>
@@ -55,7 +55,7 @@ export default function SignInModal({
         <button
           onClick={handleGoogleSignIn}
           disabled={loading}
-          className="w-full py-3 px-4 rounded-xl bg-white text-black font-medium text-sm hover:bg-zinc-200 transition disabled:opacity-60 cursor-pointer"
+          className="w-full py-3 px-4 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-medium text-sm transition disabled:opacity-60 cursor-pointer"
         >
           {loading ? 'Redirecting to Google...' : 'Continue with Google'}
         </button>

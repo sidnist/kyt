@@ -55,14 +55,14 @@ export default function VaultView({
   return (
     <div className="space-y-5">
       {/* Segmented Switcher */}
-      <div className="grid grid-cols-2 max-w-md p-1 rounded-xl bg-zinc-950 border border-zinc-800/80 font-mono text-xs">
+      <div className="grid grid-cols-2 max-w-md p-1 rounded-xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 font-mono text-xs">
         <button
           type="button"
           onClick={() => setSubTab('mine')}
           className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${
             subTab === 'mine'
-              ? 'bg-zinc-800 text-white font-medium'
-              : 'text-zinc-500 hover:text-zinc-300'
+              ? 'bg-zinc-900 text-white dark:bg-zinc-800 dark:text-white font-medium'
+              : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300'
           }`}
         >
           <Lock className="w-3.5 h-3.5" />
@@ -73,8 +73,8 @@ export default function VaultView({
           onClick={() => setSubTab('survivors')}
           className={`py-2 rounded-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${
             subTab === 'survivors'
-              ? 'bg-zinc-800 text-white font-medium'
-              : 'text-zinc-500 hover:text-zinc-300'
+              ? 'bg-zinc-900 text-white dark:bg-zinc-800 dark:text-white font-medium'
+              : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300'
           }`}
         >
           <Trophy className="w-3.5 h-3.5" />
@@ -84,11 +84,13 @@ export default function VaultView({
 
       {subTab === 'mine' ? (
         !isSignedIn ? (
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-7 text-center space-y-3 max-w-md">
+          <div className="rounded-2xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-7 text-center space-y-3 max-w-md">
             <Lock className="w-5 h-5 mx-auto text-zinc-500" />
             <div className="space-y-1">
-              <p className="text-sm font-medium text-zinc-100">Your Private Vault</p>
-              <p className="text-xs text-zinc-400 leading-relaxed">
+              <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                Your Private Vault
+              </p>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
                 Everything vanishes publicly after 24 hours, but your own thoughts stay
                 archived here privately.
               </p>
@@ -96,7 +98,7 @@ export default function VaultView({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="px-4 py-2 rounded-full bg-white text-black font-mono text-xs font-semibold hover:bg-zinc-200 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-xs font-semibold transition cursor-pointer"
             >
               Sign in with Google
             </button>
@@ -105,30 +107,30 @@ export default function VaultView({
           <>
             {/* Quiet Private Stats */}
             <div className="grid grid-cols-2 max-w-md gap-2.5">
-              <div className="rounded-xl bg-zinc-950 border border-zinc-800/80 p-3">
+              <div className="rounded-xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 p-3">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                   Thoughts Keyed
                 </p>
-                <p className="font-mono text-lg font-semibold text-zinc-100 mt-0.5">
+                <p className="font-mono text-lg font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">
                   {stats.count}
                 </p>
               </div>
-              <div className="rounded-xl bg-zinc-950 border border-zinc-800/80 p-3">
+              <div className="rounded-xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 p-3">
                 <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
                   Private Echoes
                 </p>
-                <p className="font-mono text-lg font-semibold text-zinc-100 mt-0.5">
+                <p className="font-mono text-lg font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">
                   {stats.totalEchoes}
                 </p>
               </div>
             </div>
 
             {vaultThoughts.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-zinc-800 p-8 text-center space-y-1.5">
+              <div className="rounded-2xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white/60 dark:bg-transparent p-8 text-center space-y-1.5">
                 <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
                   Vault is empty
                 </p>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-zinc-600 dark:text-zinc-400">
                   Every thought you post automatically saves here—even after the board wipes.
                 </p>
               </div>
@@ -144,7 +146,7 @@ export default function VaultView({
                   return (
                     <article
                       key={t.id}
-                      className={`rounded-2xl border p-4 space-y-3 ${styles.card}`}
+                      className={`rounded-2xl border p-4 space-y-3 shadow-sm dark:shadow-none ${styles.card}`}
                     >
                       <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-wider">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -222,9 +224,9 @@ export default function VaultView({
           </>
         )
       ) : survivors.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-zinc-800 p-8 text-center space-y-2">
-          <Trophy className="w-5 h-5 mx-auto text-amber-400/70" />
-          <p className="font-mono text-xs uppercase tracking-widest text-zinc-400">
+        <div className="rounded-2xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white/60 dark:bg-transparent p-8 text-center space-y-2">
+          <Trophy className="w-5 h-5 mx-auto text-amber-600/80 dark:text-amber-400/70" />
+          <p className="font-mono text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400">
             No survivors yet
           </p>
           <p className="text-xs text-zinc-500 leading-relaxed">
@@ -244,7 +246,7 @@ export default function VaultView({
             return (
               <article
                 key={s.id}
-                className={`rounded-2xl border p-4 space-y-3 ring-1 ring-amber-400/30 ${styles.card}`}
+                className={`rounded-2xl border p-4 space-y-3 shadow-sm dark:shadow-none ring-1 ring-amber-400/30 ${styles.card}`}
               >
                 <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-wider">
                   <div className="flex items-center gap-1.5 flex-wrap">

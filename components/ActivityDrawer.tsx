@@ -53,7 +53,7 @@ export default function ActivityDrawer({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end md:items-center justify-center md:p-6"
+          className="fixed inset-0 z-50 bg-black/45 dark:bg-black/80 backdrop-blur-sm flex items-end md:items-center justify-center md:p-6"
           onClick={onClose}
         >
           <motion.div
@@ -62,19 +62,19 @@ export default function ActivityDrawer({
             exit={{ y: 40, opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[430px] md:max-w-lg max-h-[80dvh] bg-[#0E0E11] border-t md:border border-zinc-800 rounded-t-3xl md:rounded-3xl flex flex-col shadow-2xl overflow-hidden"
+            className="w-full max-w-[430px] md:max-w-lg max-h-[80dvh] bg-[#FAF9F6] dark:bg-[#0E0E11] border-t md:border border-stone-300/90 dark:border-zinc-800 rounded-t-3xl md:rounded-3xl flex flex-col shadow-2xl overflow-hidden"
           >
-            <div className="px-5 py-4 border-b border-zinc-900 flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-stone-200/90 dark:border-zinc-900 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Bell className="w-3.5 h-3.5 text-zinc-400" />
-                <span className="font-mono text-xs uppercase tracking-widest text-zinc-300">
+                <Bell className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
+                <span className="font-mono text-xs uppercase tracking-widest text-zinc-800 dark:text-zinc-300">
                   Activity
                 </span>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
+                className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 p-1 cursor-pointer"
                 aria-label="Close activity"
               >
                 <X className="w-4 h-4" />
@@ -83,11 +83,11 @@ export default function ActivityDrawer({
 
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2.5">
               {items.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-zinc-800 p-8 text-center space-y-1.5">
+                <div className="rounded-2xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white/60 dark:bg-transparent p-8 text-center space-y-1.5">
                   <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
                     All quiet
                   </p>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
                     Replies, echo milestones, and Cycle Survivor wins on your thoughts appear here.
                   </p>
                 </div>
@@ -101,10 +101,10 @@ export default function ActivityDrawer({
                         : MessageCircle
                   const iconColor =
                     item.type === 'survivor'
-                      ? 'text-amber-400'
+                      ? 'text-amber-600 dark:text-amber-400'
                       : item.type === 'milestone'
-                        ? 'text-rose-400'
-                        : 'text-zinc-300'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-zinc-600 dark:text-zinc-300'
 
                   return (
                     <button
@@ -114,15 +114,17 @@ export default function ActivityDrawer({
                         if (item.thought_id) onSelectThought(item.thought_id)
                       }}
                       className={`w-full text-left rounded-2xl border p-3.5 space-y-1.5 transition ${
-                        item.thought_id ? 'cursor-pointer hover:border-zinc-700' : 'cursor-default'
+                        item.thought_id
+                          ? 'cursor-pointer hover:border-stone-400 dark:hover:border-zinc-700'
+                          : 'cursor-default'
                       } ${
                         !item.is_read
-                          ? 'bg-zinc-900/80 border-zinc-700'
-                          : 'bg-[#141418] border-zinc-800/70'
+                          ? 'bg-white border-stone-300 shadow-xs dark:shadow-none dark:bg-zinc-900/80 dark:border-zinc-700'
+                          : 'bg-[#F4F2EC] border-stone-200 dark:bg-[#141418] dark:border-zinc-800/70'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                        <span className="flex items-center gap-1.5 text-zinc-100 font-medium">
+                        <span className="flex items-center gap-1.5 text-zinc-900 dark:text-zinc-100 font-medium">
                           <Icon className={`w-3.5 h-3.5 shrink-0 ${iconColor}`} />
                           {item.title}
                         </span>
@@ -130,7 +132,7 @@ export default function ActivityDrawer({
                           {timeAgo(item.created_at)}
                         </span>
                       </div>
-                      <p className="text-xs text-zinc-400 leading-relaxed line-clamp-2">
+                      <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-2">
                         {item.body}
                       </p>
                     </button>

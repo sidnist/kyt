@@ -52,19 +52,19 @@ const UGC_REPRESENTATIONS = [
 
 export default function TermsPage() {
   return (
-    <div className="flex-1 w-full max-w-3xl mx-auto px-5 py-8 md:py-12 text-zinc-300">
+    <div className="flex-1 w-full max-w-3xl mx-auto px-5 py-8 md:py-12 text-zinc-700 dark:text-zinc-300">
       {/* Header */}
-      <header className="flex items-center justify-between pb-6 mb-8 border-b border-zinc-900">
+      <header className="flex items-center justify-between pb-6 mb-8 border-b border-stone-200/90 dark:border-zinc-900">
         <Link href="/" className="flex items-center gap-3 group">
           <img src="/logo.svg" alt="kyt" className="w-8 h-8 rounded-lg" />
-          <span className="font-mono text-xs text-zinc-400 group-hover:text-white flex items-center gap-1.5 transition">
+          <span className="font-mono text-xs text-zinc-600 group-hover:text-zinc-950 dark:text-zinc-400 dark:group-hover:text-white flex items-center gap-1.5 transition">
             <ArrowLeft className="w-3.5 h-3.5" />
             back to kyt
           </span>
         </Link>
         <Link
           href="/privacy"
-          className="font-mono text-xs text-zinc-500 hover:text-zinc-200 transition"
+          className="font-mono text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 transition"
         >
           privacy policy
         </Link>
@@ -72,7 +72,7 @@ export default function TermsPage() {
 
       <article className="space-y-8 text-sm leading-relaxed">
         <div className="space-y-2">
-          <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
+          <h1 className="text-2xl md:text-3xl font-bold text-zinc-950 dark:text-white tracking-tight">
             Terms of Service
           </h1>
           <p className="font-mono text-xs text-zinc-500">
@@ -82,34 +82,34 @@ export default function TermsPage() {
 
         {/* Agreement */}
         <section id="agreement" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">Agreement to Our Legal Terms</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">Agreement to Our Legal Terms</h2>
           <p>
-            We are <strong className="text-white">Kyt</strong> ("
-            <strong className="text-white">Company</strong>," "
-            <strong className="text-white">we</strong>," "
-            <strong className="text-white">us</strong>," "
-            <strong className="text-white">our</strong>").
+            We are <strong className="text-zinc-900 dark:text-white">Kyt</strong> ("
+            <strong className="text-zinc-900 dark:text-white">Company</strong>," "
+            <strong className="text-zinc-900 dark:text-white">we</strong>," "
+            <strong className="text-zinc-900 dark:text-white">us</strong>," "
+            <strong className="text-zinc-900 dark:text-white">our</strong>").
           </p>
           <p>
             We operate the website{' '}
-            <a href="https://kyt.today" className="text-orange-400 hover:underline">
+            <a href="https://kyt.today" className="text-orange-600 dark:text-orange-400 hover:underline">
               https://kyt.today
             </a>{' '}
-            (the "<strong className="text-white">Site</strong>"), as well as any other
+            (the "<strong className="text-zinc-900 dark:text-white">Site</strong>"), as well as any other
             related products and services that refer or link to these legal terms (the "
-            <strong className="text-white">Legal Terms</strong>") (collectively, the "
-            <strong className="text-white">Services</strong>").
+            <strong className="text-zinc-900 dark:text-white">Legal Terms</strong>") (collectively, the "
+            <strong className="text-zinc-900 dark:text-white">Services</strong>").
           </p>
           <p>
             You can contact us by email at{' '}
-            <a href="mailto:kyt.support@gmail.com" className="text-orange-400 hover:underline">
+            <a href="mailto:kyt.support@gmail.com" className="text-orange-600 dark:text-orange-400 hover:underline">
               kyt.support@gmail.com
             </a>
             .
           </p>
           <p>
             These Legal Terms constitute a legally binding agreement made between you, whether
-            personally or on behalf of an entity ("<strong className="text-white">you</strong>
+            personally or on behalf of an entity ("<strong className="text-zinc-900 dark:text-white">you</strong>
             "), and Kyt, concerning your access to and use of the Services. You agree that by
             accessing the Services, you have read, understood, and agreed to be bound by all of
             these Legal Terms. IF YOU DO NOT AGREE WITH ALL OF THESE LEGAL TERMS, THEN YOU ARE
@@ -132,8 +132,8 @@ export default function TermsPage() {
 
         {/* Table of Contents */}
         <section id="toc" className="space-y-2.5">
-          <h2 className="text-lg font-semibold text-white">Table of Contents</h2>
-          <ol className="list-decimal pl-5 space-y-1 text-orange-400 font-mono text-xs">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">Table of Contents</h2>
+          <ol className="list-decimal pl-5 space-y-1 text-orange-600 dark:text-orange-400 font-mono text-xs">
             <li><a href="#services" className="hover:underline">OUR SERVICES</a></li>
             <li><a href="#ip" className="hover:underline">INTELLECTUAL PROPERTY RIGHTS</a></li>
             <li><a href="#userreps" className="hover:underline">USER REPRESENTATIONS</a></li>
@@ -162,7 +162,7 @@ export default function TermsPage() {
 
         {/* 1 */}
         <section id="services" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">1. Our Services</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">1. Our Services</h2>
           <p>
             The information provided when using the Services is not intended for distribution to or
             use by any person or entity in any jurisdiction or country where such distribution or
@@ -183,8 +183,8 @@ export default function TermsPage() {
 
         {/* 2 */}
         <section id="ip" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">2. Intellectual Property Rights</h2>
-          <h3 className="text-base font-medium text-zinc-100">Our intellectual property</h3>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">2. Intellectual Property Rights</h2>
+          <h3 className="text-base font-medium text-zinc-900 dark:text-zinc-100">Our intellectual property</h3>
           <p>
             We are the owner or the licensee of all intellectual property rights in our Services,
             including all source code, databases, functionality, software, website designs, audio,
@@ -198,10 +198,10 @@ export default function TermsPage() {
             your personal, non-commercial use or internal business purpose only.
           </p>
 
-          <h3 className="text-base font-medium text-zinc-100 pt-1">Your use of our Services</h3>
+          <h3 className="text-base font-medium text-zinc-900 dark:text-zinc-100 pt-1">Your use of our Services</h3>
           <p>
             Subject to your compliance with these Legal Terms, including the{' '}
-            <a href="#prohibited" className="text-orange-400 hover:underline">
+            <a href="#prohibited" className="text-orange-600 dark:text-orange-400 hover:underline">
               Prohibited Activities
             </a>{' '}
             section below, we grant you a non-exclusive, non-transferable, revocable license to
@@ -215,30 +215,30 @@ export default function TermsPage() {
             uploaded, posted, publicly displayed, encoded, translated, transmitted, distributed,
             sold, licensed, or otherwise exploited for any commercial purpose whatsoever, without
             our express prior written permission. Requests may be sent to{' '}
-            <a href="mailto:kyt.support@gmail.com" className="text-orange-400 hover:underline">
+            <a href="mailto:kyt.support@gmail.com" className="text-orange-600 dark:text-orange-400 hover:underline">
               kyt.support@gmail.com
             </a>
             .
           </p>
 
-          <h3 className="text-base font-medium text-zinc-100 pt-1">
+          <h3 className="text-base font-medium text-zinc-900 dark:text-zinc-100 pt-1">
             Your submissions and contributions
           </h3>
           <p>
-            <strong className="text-white">Submissions:</strong> By directly sending us any
+            <strong className="text-zinc-900 dark:text-white">Submissions:</strong> By directly sending us any
             question, comment, suggestion, idea, feedback, or other information about the Services
             ("Submissions"), you agree to assign to us all intellectual property rights
             in such Submission.
           </p>
           <p>
-            <strong className="text-white">Contributions:</strong> The Services may invite you to
+            <strong className="text-zinc-900 dark:text-white">Contributions:</strong> The Services may invite you to
             contribute to message boards, online forums, and other functionality during which you
             may create, submit, post, display, or publish content and materials
             ("Contributions"). You understand that Contributions may be viewable by other
             users of the Services.
           </p>
           <p>
-            <strong className="text-white">We may remove or edit your Content:</strong> Although we
+            <strong className="text-zinc-900 dark:text-white">We may remove or edit your Content:</strong> Although we
             have no obligation to monitor any Contributions, we shall have the right to remove or
             edit any Contributions at any time without notice if in our reasonable opinion we
             consider such Contributions harmful or in breach of these Legal Terms. If we remove or
@@ -249,7 +249,7 @@ export default function TermsPage() {
 
         {/* 3 */}
         <section id="userreps" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">3. User Representations</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">3. User Representations</h2>
           <p>
             By using the Services, you represent and warrant that: (1) all registration information
             you submit will be true, accurate, current, and complete; (2) you will maintain the
@@ -269,7 +269,7 @@ export default function TermsPage() {
 
         {/* 4 */}
         <section id="userreg" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">4. User Registration</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">4. User Registration</h2>
           <p>
             You may be required to register to use the Services. You agree to keep your account
             credentials confidential and will be responsible for all use of your account. We
@@ -281,14 +281,14 @@ export default function TermsPage() {
 
         {/* 5 */}
         <section id="prohibited" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">5. Prohibited Activities</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">5. Prohibited Activities</h2>
           <p>
             You may not access or use the Services for any purpose other than that for which we
             make the Services available. The Services may not be used in connection with any
             commercial endeavors except those that are specifically endorsed or approved by us. As
             a user of the Services, you agree not to:
           </p>
-          <ul className="list-disc pl-5 space-y-1.5 text-zinc-400">
+          <ul className="list-disc pl-5 space-y-1.5 text-zinc-600 dark:text-zinc-400">
             {PROHIBITED_ACTIVITIES.map((item) => (
               <li key={item}>{item}</li>
             ))}
@@ -297,14 +297,14 @@ export default function TermsPage() {
 
         {/* 6 */}
         <section id="ugc" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">6. User Generated Contributions</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">6. User Generated Contributions</h2>
           <p>
             Contributions may be viewable by other users of the Services and through third-party
             websites. As such, any Contributions you transmit may be treated as non-confidential
             and non-proprietary. When you create or make available any Contributions, you thereby
             represent and warrant that:
           </p>
-          <ul className="list-disc pl-5 space-y-1.5 text-zinc-400">
+          <ul className="list-disc pl-5 space-y-1.5 text-zinc-600 dark:text-zinc-400">
             {UGC_REPRESENTATIONS.map((item) => (
               <li key={item}>{item}</li>
             ))}
@@ -318,7 +318,7 @@ export default function TermsPage() {
 
         {/* 7 */}
         <section id="license" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">7. Contribution License</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">7. Contribution License</h2>
           <p>
             By posting your Contributions to any part of the Services, you automatically grant, and
             you represent and warrant that you have the right to grant, to us an unrestricted,
@@ -344,7 +344,7 @@ export default function TermsPage() {
 
         {/* 8 */}
         <section id="sitemanage" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">8. Services Management</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">8. Services Management</h2>
           <p>
             We reserve the right, but not the obligation, to: (1) monitor the Services for
             violations of these Legal Terms; (2) take appropriate legal action against anyone who,
@@ -358,10 +358,10 @@ export default function TermsPage() {
 
         {/* 9 */}
         <section id="ppyes" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">9. Privacy Policy</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">9. Privacy Policy</h2>
           <p>
             We care about data privacy and security. Please review our Privacy Policy:{' '}
-            <Link href="/privacy" className="text-orange-400 hover:underline">
+            <Link href="/privacy" className="text-orange-600 dark:text-orange-400 hover:underline">
               https://kyt.today/privacy
             </Link>
             . By using the Services, you agree to be bound by our Privacy Policy, which is
@@ -376,12 +376,12 @@ export default function TermsPage() {
 
         {/* 10 */}
         <section id="copyrightyes" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">10. Copyright Infringements</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">10. Copyright Infringements</h2>
           <p>
             We respect the intellectual property rights of others. If you believe that any material
             available on or through the Services infringes upon any copyright you own or control,
             please immediately notify us at{' '}
-            <a href="mailto:kyt.support@gmail.com" className="text-orange-400 hover:underline">
+            <a href="mailto:kyt.support@gmail.com" className="text-orange-600 dark:text-orange-400 hover:underline">
               kyt.support@gmail.com
             </a>
             . Pursuant to applicable law, you may be held liable for damages if you make material
@@ -391,7 +391,7 @@ export default function TermsPage() {
 
         {/* 11 */}
         <section id="terms" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">11. Term and Termination</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">11. Term and Termination</h2>
           <p>
             These Legal Terms shall remain in full force and effect while you use the Services.
             WITHOUT LIMITING ANY OTHER PROVISION OF THESE LEGAL TERMS, WE RESERVE THE RIGHT TO, IN
@@ -410,7 +410,7 @@ export default function TermsPage() {
 
         {/* 12 */}
         <section id="modifications" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             12. Modifications and Interruptions
           </h2>
           <p>
@@ -426,7 +426,7 @@ export default function TermsPage() {
 
         {/* 13 */}
         <section id="law" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">13. Governing Law</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">13. Governing Law</h2>
           <p>
             These Legal Terms shall be governed by and defined following the laws of Singapore. Kyt
             and yourself irrevocably consent that the courts of Singapore shall have exclusive
@@ -437,8 +437,8 @@ export default function TermsPage() {
 
         {/* 14 */}
         <section id="disputes" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">14. Dispute Resolution</h2>
-          <h3 className="text-base font-medium text-zinc-100">Informal Negotiations</h3>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">14. Dispute Resolution</h2>
+          <h3 className="text-base font-medium text-zinc-900 dark:text-zinc-100">Informal Negotiations</h3>
           <p>
             To expedite resolution and control the cost of any dispute, controversy, or claim
             related to these Legal Terms ("Dispute"), the Parties agree to first attempt
@@ -446,7 +446,7 @@ export default function TermsPage() {
             arbitration. Such informal negotiations commence upon written notice from one Party to
             the other Party.
           </p>
-          <h3 className="text-base font-medium text-zinc-100 pt-1">Binding Arbitration</h3>
+          <h3 className="text-base font-medium text-zinc-900 dark:text-zinc-100 pt-1">Binding Arbitration</h3>
           <p>
             If the Parties are unable to resolve a Dispute through informal negotiation, the
             Dispute shall be finally resolved by arbitration in accordance with the United Nations
@@ -455,7 +455,7 @@ export default function TermsPage() {
             shall be Singapore. The language of the proceedings shall be English. The governing law
             shall be the substantive law of Singapore.
           </p>
-          <h3 className="text-base font-medium text-zinc-100 pt-1">Restrictions</h3>
+          <h3 className="text-base font-medium text-zinc-900 dark:text-zinc-100 pt-1">Restrictions</h3>
           <p>
             The Parties agree that any arbitration shall be limited to the Dispute between the
             Parties individually. To the full extent permitted by law, (a) no arbitration shall be
@@ -464,7 +464,7 @@ export default function TermsPage() {
             Dispute to be brought in a purported representative capacity on behalf of the general
             public or any other persons.
           </p>
-          <h3 className="text-base font-medium text-zinc-100 pt-1">
+          <h3 className="text-base font-medium text-zinc-900 dark:text-zinc-100 pt-1">
             Exceptions to Informal Negotiations and Arbitration
           </h3>
           <p>
@@ -477,7 +477,7 @@ export default function TermsPage() {
 
         {/* 15 */}
         <section id="corrections" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">15. Corrections</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">15. Corrections</h2>
           <p>
             There may be information on the Services that contains typographical errors,
             inaccuracies, or omissions. We reserve the right to correct any errors, inaccuracies,
@@ -488,7 +488,7 @@ export default function TermsPage() {
 
         {/* 16 */}
         <section id="disclaimer" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">16. Disclaimer</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">16. Disclaimer</h2>
           <p>
             THE SERVICES ARE PROVIDED ON AN AS-IS AND AS-AVAILABLE BASIS. YOU AGREE THAT YOUR USE
             OF THE SERVICES WILL BE AT YOUR SOLE RISK. TO THE FULLEST EXTENT PERMITTED BY LAW, WE
@@ -506,7 +506,7 @@ export default function TermsPage() {
 
         {/* 17 */}
         <section id="liability" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">17. Limitations of Liability</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">17. Limitations of Liability</h2>
           <p>
             IN NO EVENT WILL WE OR OUR DIRECTORS, EMPLOYEES, OR AGENTS BE LIABLE TO YOU OR ANY
             THIRD PARTY FOR ANY DIRECT, INDIRECT, CONSEQUENTIAL, EXEMPLARY, INCIDENTAL, SPECIAL, OR
@@ -521,7 +521,7 @@ export default function TermsPage() {
 
         {/* 18 */}
         <section id="indemnification" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">18. Indemnification</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">18. Indemnification</h2>
           <p>
             You agree to defend, indemnify, and hold us harmless, including our subsidiaries,
             affiliates, and all of our respective officers, agents, partners, and employees, from
@@ -535,7 +535,7 @@ export default function TermsPage() {
 
         {/* 19 */}
         <section id="userdata" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">19. User Data</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">19. User Data</h2>
           <p>
             We will maintain certain data that you transmit to the Services for the purpose of
             managing the performance of the Services, as well as data relating to your use of the
@@ -548,7 +548,7 @@ export default function TermsPage() {
 
         {/* 20 */}
         <section id="electronic" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             20. Electronic Communications, Transactions, and Signatures
           </h2>
           <p>
@@ -561,7 +561,7 @@ export default function TermsPage() {
 
         {/* 21 */}
         <section id="california" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             21. California Users and Residents
           </h2>
           <p>
@@ -574,7 +574,7 @@ export default function TermsPage() {
 
         {/* 22 */}
         <section id="misc" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">22. Miscellaneous</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">22. Miscellaneous</h2>
           <p>
             These Legal Terms and any policies or operating rules posted by us on the Services
             constitute the entire agreement and understanding between you and us. Our failure to
@@ -587,15 +587,15 @@ export default function TermsPage() {
 
         {/* 23 */}
         <section id="contact" className="space-y-3 pb-8">
-          <h2 className="text-lg font-semibold text-white">23. Contact Us</h2>
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">23. Contact Us</h2>
           <p>
             In order to resolve a complaint regarding the Services or to receive further
             information regarding use of the Services, please contact us at:
           </p>
-          <p className="font-mono text-xs text-zinc-200">
+          <p className="font-mono text-xs text-zinc-800 dark:text-zinc-200">
             Kyt
             <br />
-            <a href="mailto:kyt.support@gmail.com" className="text-orange-400 hover:underline">
+            <a href="mailto:kyt.support@gmail.com" className="text-orange-600 dark:text-orange-400 hover:underline">
               kyt.support@gmail.com
             </a>
           </p>

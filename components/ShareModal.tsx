@@ -294,7 +294,7 @@ export default function ShareModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/45 dark:bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
           onClick={onClose}
         >
           <motion.div
@@ -302,16 +302,16 @@ export default function ShareModal({
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 40, opacity: 0 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[390px] bg-[#0E0E11] border border-zinc-800 rounded-3xl p-5 space-y-4"
+            className="w-full max-w-[390px] bg-[#FAF9F6] dark:bg-[#0E0E11] border border-stone-300/90 dark:border-zinc-800 rounded-3xl p-5 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs uppercase tracking-widest text-zinc-400">
+              <span className="font-mono text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400">
                 9:16 Story Card
               </span>
               <button
                 type="button"
                 onClick={onClose}
-                className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
+                className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 p-1 cursor-pointer"
                 aria-label="Close share modal"
               >
                 <X className="w-4 h-4" />
@@ -325,7 +325,7 @@ export default function ShareModal({
                 <img
                   src={previewUrl}
                   alt="kyt Story card preview"
-                  className="h-[340px] w-auto rounded-2xl border border-zinc-800 shadow-2xl"
+                  className="h-[340px] w-auto rounded-2xl border border-stone-300 dark:border-zinc-800 shadow-2xl"
                 />
               </div>
             )}
@@ -334,9 +334,13 @@ export default function ShareModal({
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="py-2.5 px-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 font-mono text-xs flex items-center justify-center gap-1.5 hover:bg-zinc-800 transition cursor-pointer"
+                className="py-2.5 px-3 rounded-xl bg-white border border-stone-300 text-zinc-800 hover:bg-stone-100 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-800 font-mono text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )}
                 {copied ? 'copied link' : 'copy link'}
               </button>
 
@@ -344,7 +348,7 @@ export default function ShareModal({
                 type="button"
                 disabled={sharing}
                 onClick={handleShareOrDownload}
-                className="py-2.5 px-3 rounded-xl bg-white text-black font-mono text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-zinc-200 transition cursor-pointer disabled:opacity-50"
+                className="py-2.5 px-3 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50"
               >
                 {typeof navigator !== 'undefined' && 'share' in navigator ? (
                   <Share2 className="w-3.5 h-3.5" />

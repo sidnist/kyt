@@ -54,9 +54,10 @@ Every 24 hours is a single **Cycle** anchored by one shared daily prompt. Anyone
 | `#hot-takes` | Unpopular opinions stated without a profile attached |
 | `#unfiltered` | Stream-of-consciousness—whatever is on your mind right now |
 
-### Base Surfaces & Typography Voices
+### Base Surfaces, Typography Voices & Appearance
 - **5 Base Surfaces**: `Obsidian` (dark slate), `Receipt` (warm paper), `Sticky` (yellow note), `Dusk` (indigo gradient), and `Terminal` (phosphor green).
 - **4 Voices**: `Clean` (*Plus Jakarta Sans*), `Mono` (*JetBrains Mono*), `Serif` (*Instrument Serif*), and `LOUD` (*Oswald* uppercase).
+- **Dark & Light Mode**: Flicker-free Dark (default) and warm editorial Light mode across the entire board, drawers, modals, and legal pages—synced across tabs while keeping every card skin's authentic palette and pure-CSS texture intact.
 
 ### 7 Rare Milestone Skins
 Unlocked permanently through participation and verified server-side (tucked neatly inside a collapsible Rare Skins menu so the main composer stays uncluttered):
@@ -96,7 +97,7 @@ Tags are derived dynamically on the client across the full live cycle (max 1 tag
 ## Tech Stack
 
 - **Framework**: [Next.js 16](https://nextjs.org) (App Router, Turbopack, `next/og` dynamic Open Graph images, PWA manifest)
-- **UI & Motion**: [React 19](https://react.dev), [Tailwind CSS v4](https://tailwindcss.com), [Framer Motion](https://www.framer.com/motion/), [Lucide Icons](https://lucide.dev), Web Audio API
+- **UI & Motion**: [React 19](https://react.dev), [Tailwind CSS v4](https://tailwindcss.com) (zero-flash Dark / Light mode), [Framer Motion](https://www.framer.com/motion/), [Lucide Icons](https://lucide.dev), Web Audio API
 - **Database & Auth**: [Supabase](https://supabase.com) (PostgreSQL, Google OAuth via `@supabase/ssr`, RLS, RPCs, `pg_cron` daily wipe)
 - **Moderation**: [OpenAI Moderation API](https://platform.openai.com/docs/guides/moderation) (`omni-moderation-latest`)
 - **Hosting**: [Vercel](https://vercel.com)
@@ -119,19 +120,19 @@ kyt/
 │   ├── auth/callback/          # Google OAuth callback handler
 │   ├── privacy/ & terms/       # Legal pages
 │   ├── t/[id]/                 # Public share permalink + dynamic OG image route
-│   ├── globals.css             # Theme tokens & pure-CSS rare surface textures
-│   ├── layout.tsx              # Root fonts, viewport & PWA metadata
+│   ├── globals.css             # Dual-theme tokens & pure-CSS rare surface textures
+│   ├── layout.tsx              # Root fonts, zero-flash theme init, viewport & PWA metadata
 │   ├── manifest.ts             # Web app manifest
 │   └── page.tsx                # Main server-hydrated board entry
 ├── components/
-│   ├── KytShell.tsx            # Responsive desktop sidebar + mobile shell
+│   ├── KytShell.tsx            # Responsive desktop sidebar + mobile shell & theme switch
 │   ├── ThoughtCard.tsx         # Surface-styled thought card, tags & actions
 │   ├── ComposerDrawer.tsx      # Tactile composer, swipe picker & rare skins view
 │   ├── ReplyDrawer.tsx         # Anonymous OP / #01 thread drawer
 │   ├── VaultView.tsx           # Private Vault & Cycle Survivors archive
 │   ├── ShareModal.tsx          # Offscreen HTML5 Canvas 9:16 Story PNG generator
 │   ├── ActivityDrawer.tsx      # Replies, echo milestones & Survivor notifications
-│   ├── SettingsDrawer.tsx      # Presets, rare skins progress, export & blocks
+│   ├── SettingsDrawer.tsx      # Appearance, presets, rare skins, export & blocks
 │   ├── SignInModal.tsx         # Google OAuth sign-in modal
 │   └── AdminConsole.tsx        # Admin moderation & prompt queue UI
 ├── lib/
@@ -139,6 +140,7 @@ kyt/
 │   ├── frequencies.ts          # Channels & allowance constants
 │   ├── surfaces.ts             # Base & rare surface palettes + font classes
 │   ├── tags.ts                 # Live cycle traction tag engine
+│   ├── theme.ts                # Synchronized Dark / Light mode store & helpers
 │   ├── unlocks.ts              # 7 milestone skin definitions & progress helpers
 │   ├── unlocks-server.ts       # Server-side milestone unlock calculation
 │   ├── moderation.ts           # Text sanitization & moderation pipeline
@@ -179,7 +181,7 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 > [!TIP]
-> Visit `http://localhost:3000/?mock_tags=1` during `npm run dev` to preview all 12 card surfaces (5 base + 7 rare skins) and all 4 live traction tags without creating extra accounts. This preview is strictly development-only and stripped from production builds.
+> Visit `http://localhost:3000/?mock_tags=1` during `npm run dev` to preview all 12 card surfaces (5 base + 7 rare skins) and all 4 live traction tags across both Dark and Light mode without creating extra accounts. This preview is strictly development-only and stripped from production builds.
 
 ### 4. Production build check
 

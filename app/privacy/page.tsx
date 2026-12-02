@@ -80,19 +80,19 @@ const US_CATEGORIES = [
 
 export default function PrivacyPage() {
   return (
-    <div className="flex-1 w-full max-w-3xl mx-auto px-5 py-8 md:py-12 text-zinc-300">
+    <div className="flex-1 w-full max-w-3xl mx-auto px-5 py-8 md:py-12 text-zinc-700 dark:text-zinc-300">
       {/* Header */}
-      <header className="flex items-center justify-between pb-6 mb-8 border-b border-zinc-900">
+      <header className="flex items-center justify-between pb-6 mb-8 border-b border-stone-200/90 dark:border-zinc-900">
         <Link href="/" className="flex items-center gap-3 group">
           <img src="/logo.svg" alt="kyt" className="w-8 h-8 rounded-lg" />
-          <span className="font-mono text-xs text-zinc-400 group-hover:text-white flex items-center gap-1.5 transition">
+          <span className="font-mono text-xs text-zinc-600 group-hover:text-zinc-950 dark:text-zinc-400 dark:group-hover:text-white flex items-center gap-1.5 transition">
             <ArrowLeft className="w-3.5 h-3.5" />
             back to kyt
           </span>
         </Link>
         <Link
           href="/terms"
-          className="font-mono text-xs text-zinc-500 hover:text-zinc-200 transition"
+          className="font-mono text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 transition"
         >
           terms of service
         </Link>
@@ -100,7 +100,7 @@ export default function PrivacyPage() {
 
       <article className="space-y-8 text-sm leading-relaxed">
         <div className="space-y-2">
-          <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
+          <h1 className="text-2xl md:text-3xl font-bold text-zinc-950 dark:text-white tracking-tight">
             Privacy Policy
           </h1>
           <p className="font-mono text-xs text-zinc-500">
@@ -110,21 +110,21 @@ export default function PrivacyPage() {
 
         <section className="space-y-3">
           <p>
-            This Privacy Notice for <strong className="text-white">Kyt</strong> (&quot;
-            <strong className="text-white">we</strong>,&quot; &quot;
-            <strong className="text-white">us</strong>,&quot; or &quot;
-            <strong className="text-white">our</strong>&quot;) describes how and why we might
+            This Privacy Notice for <strong className="text-zinc-900 dark:text-white">Kyt</strong> (&quot;
+            <strong className="text-zinc-900 dark:text-white">we</strong>,&quot; &quot;
+            <strong className="text-zinc-900 dark:text-white">us</strong>,&quot; or &quot;
+            <strong className="text-zinc-900 dark:text-white">our</strong>&quot;) describes how and why we might
             access, collect, store, use, and/or share (&quot;
-            <strong className="text-white">process</strong>&quot;) your personal information when
-            you use our services (&quot;<strong className="text-white">Services</strong>&quot;),
+            <strong className="text-zinc-900 dark:text-white">process</strong>&quot;) your personal information when
+            you use our services (&quot;<strong className="text-zinc-900 dark:text-white">Services</strong>&quot;),
             including when you:
           </p>
-          <ul className="list-disc pl-5 space-y-1.5 text-zinc-300">
+          <ul className="list-disc pl-5 space-y-1.5 text-zinc-700 dark:text-zinc-300">
             <li>
               Visit our website at{' '}
               <a
                 href="https://kyt.today"
-                className="text-orange-400 hover:underline"
+                className="text-orange-600 dark:text-orange-400 hover:underline"
               >
                 kyt.today
               </a>{' '}
@@ -135,14 +135,14 @@ export default function PrivacyPage() {
             </li>
           </ul>
           <p>
-            <strong className="text-white">Questions or concerns?</strong> Reading this Privacy
+            <strong className="text-zinc-900 dark:text-white">Questions or concerns?</strong> Reading this Privacy
             Notice will help you understand your privacy rights and choices. We are responsible
             for making decisions about how your personal information is processed. If you do not
             agree with our policies and practices, please do not use our Services. If you still
             have any questions or concerns, please contact us at{' '}
             <a
               href="mailto:kyt.support@gmail.com"
-              className="text-orange-400 hover:underline"
+              className="text-orange-600 dark:text-orange-400 hover:underline"
             >
               kyt.support@gmail.com
             </a>
@@ -151,86 +151,86 @@ export default function PrivacyPage() {
         </section>
 
         {/* Summary of Key Points */}
-        <section className="rounded-2xl bg-zinc-950 border border-zinc-800/80 p-5 space-y-3">
-          <h2 className="text-base font-semibold text-white uppercase tracking-wide font-mono">
+        <section className="rounded-2xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 p-5 space-y-3">
+          <h2 className="text-base font-semibold text-zinc-950 dark:text-white uppercase tracking-wide font-mono">
             Summary of Key Points
           </h2>
-          <p className="italic text-zinc-400">
+          <p className="italic text-zinc-600 dark:text-zinc-400">
             This summary provides key points from our Privacy Notice, but you can find out more
             details about any of these topics by clicking the link following each key point or by
             using our{' '}
-            <a href="#toc" className="text-orange-400 hover:underline">
+            <a href="#toc" className="text-orange-600 dark:text-orange-400 hover:underline">
               table of contents
             </a>{' '}
             below.
           </p>
           <p>
-            <strong className="text-white">What personal information do we process?</strong> When
+            <strong className="text-zinc-900 dark:text-white">What personal information do we process?</strong> When
             you visit, use, or navigate our Services, we may process personal information
             depending on how you interact with us and the Services, the choices you make, and the
             products and features you use. Learn more about{' '}
-            <a href="#personalinfo" className="text-orange-400 hover:underline">
+            <a href="#personalinfo" className="text-orange-600 dark:text-orange-400 hover:underline">
               personal information you disclose to us
             </a>
             .
           </p>
           <p>
-            <strong className="text-white">
+            <strong className="text-zinc-900 dark:text-white">
               Do we process any sensitive personal information?
             </strong>{' '}
             We do not process sensitive personal information.
           </p>
           <p>
-            <strong className="text-white">
+            <strong className="text-zinc-900 dark:text-white">
               Do we collect any information from third parties?
             </strong>{' '}
             We do not collect any information from third parties.
           </p>
           <p>
-            <strong className="text-white">How do we process your information?</strong> We
+            <strong className="text-zinc-900 dark:text-white">How do we process your information?</strong> We
             process your information to provide, improve, and administer our Services, communicate
             with you, for security and fraud prevention, and to comply with law. Learn more about{' '}
-            <a href="#infouse" className="text-orange-400 hover:underline">
+            <a href="#infouse" className="text-orange-600 dark:text-orange-400 hover:underline">
               how we process your information
             </a>
             .
           </p>
           <p>
-            <strong className="text-white">
+            <strong className="text-zinc-900 dark:text-white">
               In what situations and with which parties do we share personal information?
             </strong>{' '}
             We may share information in specific situations and with specific third parties. Learn
             more about{' '}
-            <a href="#whoshare" className="text-orange-400 hover:underline">
+            <a href="#whoshare" className="text-orange-600 dark:text-orange-400 hover:underline">
               when and with whom we share your personal information
             </a>
             .
           </p>
           <p>
-            <strong className="text-white">How do we keep your information safe?</strong> We have
+            <strong className="text-zinc-900 dark:text-white">How do we keep your information safe?</strong> We have
             adequate organizational and technical processes and procedures in place to protect
             your personal information. However, no electronic transmission over the internet or
             information storage technology can be guaranteed to be 100% secure. Learn more about{' '}
-            <a href="#infosafe" className="text-orange-400 hover:underline">
+            <a href="#infosafe" className="text-orange-600 dark:text-orange-400 hover:underline">
               how we keep your information safe
             </a>
             .
           </p>
           <p>
-            <strong className="text-white">What are your rights?</strong> Depending on where you
+            <strong className="text-zinc-900 dark:text-white">What are your rights?</strong> Depending on where you
             are located geographically, the applicable privacy law may mean you have certain
             rights regarding your personal information. Learn more about{' '}
-            <a href="#privacyrights" className="text-orange-400 hover:underline">
+            <a href="#privacyrights" className="text-orange-600 dark:text-orange-400 hover:underline">
               your privacy rights
             </a>
             .
           </p>
           <p>
-            <strong className="text-white">How do you exercise your rights?</strong> The easiest
+            <strong className="text-zinc-900 dark:text-white">How do you exercise your rights?</strong> The easiest
             way to exercise your rights is by contacting us at{' '}
             <a
               href="mailto:kyt.support@gmail.com"
-              className="text-orange-400 hover:underline"
+              className="text-orange-600 dark:text-orange-400 hover:underline"
             >
               kyt.support@gmail.com
             </a>
@@ -241,8 +241,8 @@ export default function PrivacyPage() {
 
         {/* Table of Contents */}
         <section id="toc" className="space-y-2.5">
-          <h2 className="text-lg font-semibold text-white">Table of Contents</h2>
-          <ol className="list-decimal pl-5 space-y-1 text-orange-400 font-mono text-xs">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">Table of Contents</h2>
+          <ol className="list-decimal pl-5 space-y-1 text-orange-600 dark:text-orange-400 font-mono text-xs">
             <li>
               <a href="#infocollect" className="hover:underline">
                 WHAT INFORMATION DO WE COLLECT?
@@ -318,11 +318,11 @@ export default function PrivacyPage() {
 
         {/* 1 */}
         <section id="infocollect" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">1. What Information Do We Collect?</h2>
-          <h3 id="personalinfo" className="text-base font-medium text-zinc-100">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">1. What Information Do We Collect?</h2>
+          <h3 id="personalinfo" className="text-base font-medium text-zinc-900 dark:text-zinc-100">
             Personal information you disclose to us
           </h3>
-          <p className="italic text-zinc-400">
+          <p className="italic text-zinc-600 dark:text-zinc-400">
             In Short: We collect personal information that you provide to us.
           </p>
           <p>
@@ -332,22 +332,22 @@ export default function PrivacyPage() {
             you contact us.
           </p>
           <p>
-            <strong className="text-white">Personal Information Provided by You.</strong> The
+            <strong className="text-zinc-900 dark:text-white">Personal Information Provided by You.</strong> The
             personal information we collect may include the following:
           </p>
           <ul className="list-disc pl-5 space-y-1">
             <li>Email addresses</li>
           </ul>
           <p>
-            <strong className="text-white">Sensitive Information.</strong> We do not process
+            <strong className="text-zinc-900 dark:text-white">Sensitive Information.</strong> We do not process
             sensitive information.
           </p>
           <p>
-            <strong className="text-white">Social Media Login Data.</strong> We may provide you
+            <strong className="text-zinc-900 dark:text-white">Social Media Login Data.</strong> We may provide you
             with the option to register with us using your existing social media account details.
             If you choose to register in this way, we will collect certain profile information
             about you from the provider, as described in{' '}
-            <a href="#sociallogins" className="text-orange-400 hover:underline">
+            <a href="#sociallogins" className="text-orange-600 dark:text-orange-400 hover:underline">
               HOW DO WE HANDLE YOUR SOCIAL LOGINS?
             </a>{' '}
             below.
@@ -356,14 +356,14 @@ export default function PrivacyPage() {
             All personal information that you provide to us must be true, complete, and accurate,
             and you must notify us of any changes to such personal information.
           </p>
-          <h3 className="text-base font-medium text-zinc-100 pt-1">Google API</h3>
+          <h3 className="text-base font-medium text-zinc-900 dark:text-zinc-100 pt-1">Google API</h3>
           <p>
             Our use of information received from Google APIs will adhere to the{' '}
             <a
               href="https://developers.google.com/terms/api-services-user-data-policy"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-orange-400 hover:underline"
+              className="text-orange-600 dark:text-orange-400 hover:underline"
             >
               Google API Services User Data Policy
             </a>
@@ -372,7 +372,7 @@ export default function PrivacyPage() {
               href="https://developers.google.com/terms/api-services-user-data-policy#limited-use"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-orange-400 hover:underline"
+              className="text-orange-600 dark:text-orange-400 hover:underline"
             >
               Limited Use requirements
             </a>
@@ -382,10 +382,10 @@ export default function PrivacyPage() {
 
         {/* 2 */}
         <section id="infouse" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             2. How Do We Process Your Information?
           </h2>
-          <p className="italic text-zinc-400">
+          <p className="italic text-zinc-600 dark:text-zinc-400">
             In Short: We process your information to provide, improve, and administer our
             Services, communicate with you, for security and fraud prevention, and to comply with
             law. We may also process your information for other purposes only with your prior
@@ -397,7 +397,7 @@ export default function PrivacyPage() {
           </p>
           <ul className="list-disc pl-5 space-y-1.5">
             <li>
-              <strong className="text-white">
+              <strong className="text-zinc-900 dark:text-white">
                 To facilitate account creation and authentication and otherwise manage user
                 accounts.
               </strong>{' '}
@@ -405,7 +405,7 @@ export default function PrivacyPage() {
               well as keep your account in working order.
             </li>
             <li>
-              <strong className="text-white">
+              <strong className="text-zinc-900 dark:text-white">
                 To save or protect an individual&apos;s vital interest.
               </strong>{' '}
               We may process your information when necessary to save or protect an
@@ -416,15 +416,15 @@ export default function PrivacyPage() {
 
         {/* 3 */}
         <section id="legalbases" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             3. What Legal Bases Do We Rely On to Process Your Information?
           </h2>
-          <p className="italic text-zinc-400">
+          <p className="italic text-zinc-600 dark:text-zinc-400">
             In Short: We only process your personal information when we believe it is necessary
             and we have a valid legal reason (i.e., legal basis) to do so under applicable law.
           </p>
 
-          <p className="font-semibold text-zinc-100 underline">
+          <p className="font-semibold text-zinc-900 dark:text-zinc-100 underline">
             If you are located in the EU or UK, this section applies to you.
           </p>
           <p>
@@ -433,33 +433,33 @@ export default function PrivacyPage() {
           </p>
           <ul className="list-disc pl-5 space-y-1.5">
             <li>
-              <strong className="text-white">Consent.</strong> We may process your information if
+              <strong className="text-zinc-900 dark:text-white">Consent.</strong> We may process your information if
               you have given us permission to use your personal information for a specific
               purpose. You can{' '}
-              <a href="#withdrawconsent" className="text-orange-400 hover:underline">
+              <a href="#withdrawconsent" className="text-orange-600 dark:text-orange-400 hover:underline">
                 withdraw your consent
               </a>{' '}
               at any time.
             </li>
             <li>
-              <strong className="text-white">Legal Obligations.</strong> We may process your
+              <strong className="text-zinc-900 dark:text-white">Legal Obligations.</strong> We may process your
               information where we believe it is necessary for compliance with our legal
               obligations.
             </li>
             <li>
-              <strong className="text-white">Vital Interests.</strong> We may process your
+              <strong className="text-zinc-900 dark:text-white">Vital Interests.</strong> We may process your
               information where we believe it is necessary to protect your vital interests or the
               vital interests of a third party.
             </li>
           </ul>
 
-          <p className="font-semibold text-zinc-100 underline pt-2">
+          <p className="font-semibold text-zinc-900 dark:text-zinc-100 underline pt-2">
             If you are located in Canada, this section applies to you.
           </p>
           <p>
             We may process your information if you have given us express or implied consent. You
             can{' '}
-            <a href="#withdrawconsent" className="text-orange-400 hover:underline">
+            <a href="#withdrawconsent" className="text-orange-600 dark:text-orange-400 hover:underline">
               withdraw your consent
             </a>{' '}
             at any time. In exceptional cases permitted under applicable Canadian law (such as
@@ -470,15 +470,15 @@ export default function PrivacyPage() {
 
         {/* 4 */}
         <section id="whoshare" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             4. When and With Whom Do We Share Your Personal Information?
           </h2>
-          <p className="italic text-zinc-400">
+          <p className="italic text-zinc-600 dark:text-zinc-400">
             In Short: We may share information in specific situations described in this section.
           </p>
           <ul className="list-disc pl-5 space-y-1.5">
             <li>
-              <strong className="text-white">Business Transfers.</strong> We may share or transfer
+              <strong className="text-zinc-900 dark:text-white">Business Transfers.</strong> We may share or transfer
               your information in connection with, or during negotiations of, any merger, sale of
               company assets, financing, or acquisition of all or a portion of our business to
               another company.
@@ -488,10 +488,10 @@ export default function PrivacyPage() {
 
         {/* 5 */}
         <section id="sociallogins" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             5. How Do We Handle Your Social Logins?
           </h2>
-          <p className="italic text-zinc-400">
+          <p className="italic text-zinc-600 dark:text-zinc-400">
             In Short: If you choose to register or log in to our Services using a third-party
             account, we may have access to certain information about you.
           </p>
@@ -510,10 +510,10 @@ export default function PrivacyPage() {
 
         {/* 6 */}
         <section id="inforetain" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             6. How Long Do We Keep Your Information?
           </h2>
-          <p className="italic text-zinc-400">
+          <p className="italic text-zinc-600 dark:text-zinc-400">
             In Short: We keep your information for as long as necessary to fulfill the purposes
             outlined in this Privacy Notice unless otherwise required by law.
           </p>
@@ -527,10 +527,10 @@ export default function PrivacyPage() {
 
         {/* 7 */}
         <section id="infosafe" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             7. How Do We Keep Your Information Safe?
           </h2>
-          <p className="italic text-zinc-400">
+          <p className="italic text-zinc-600 dark:text-zinc-400">
             In Short: We aim to protect your personal information through a system of
             organizational and technical security measures.
           </p>
@@ -545,10 +545,10 @@ export default function PrivacyPage() {
 
         {/* 8 */}
         <section id="infominors" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             8. Do We Collect Information From Minors?
           </h2>
-          <p className="italic text-zinc-400">
+          <p className="italic text-zinc-600 dark:text-zinc-400">
             In Short: We do not knowingly collect data from or market to children under 18 years
             of age or the equivalent age as specified by law in your jurisdiction.
           </p>
@@ -560,7 +560,7 @@ export default function PrivacyPage() {
             data. If you become aware of any such data, please contact us at{' '}
             <a
               href="mailto:kyt.support@gmail.com"
-              className="text-orange-400 hover:underline"
+              className="text-orange-600 dark:text-orange-400 hover:underline"
             >
               kyt.support@gmail.com
             </a>
@@ -570,8 +570,8 @@ export default function PrivacyPage() {
 
         {/* 9 */}
         <section id="privacyrights" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">9. What Are Your Privacy Rights?</h2>
-          <p className="italic text-zinc-400">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">9. What Are Your Privacy Rights?</h2>
+          <p className="italic text-zinc-600 dark:text-zinc-400">
             In Short: Depending on your state of residence in the US or in regions such as the
             EEA, UK, Switzerland, and Canada, you have rights that allow you greater access to and
             control over your personal information.
@@ -583,7 +583,7 @@ export default function PrivacyPage() {
             contact us at{' '}
             <a
               href="mailto:kyt.support@gmail.com"
-              className="text-orange-400 hover:underline"
+              className="text-orange-600 dark:text-orange-400 hover:underline"
             >
               kyt.support@gmail.com
             </a>{' '}
@@ -596,7 +596,7 @@ export default function PrivacyPage() {
               href="https://ico.org.uk/make-a-complaint"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-orange-400 hover:underline"
+              className="text-orange-600 dark:text-orange-400 hover:underline"
             >
               ico.org.uk/make-a-complaint
             </a>
@@ -605,7 +605,7 @@ export default function PrivacyPage() {
               href="https://ec.europa.eu/justice/data-protection/bodies/authorities/index_en.htm"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-orange-400 hover:underline"
+              className="text-orange-600 dark:text-orange-400 hover:underline"
             >
               Member State data protection authority
             </a>
@@ -614,18 +614,18 @@ export default function PrivacyPage() {
               href="https://www.edoeb.admin.ch/edoeb/en/home.html"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-orange-400 hover:underline"
+              className="text-orange-600 dark:text-orange-400 hover:underline"
             >
               Federal Data Protection and Information Commissioner
             </a>
             .
           </p>
           <p id="withdrawconsent">
-            <strong className="text-white underline">Withdrawing your consent:</strong> If we are
+            <strong className="text-zinc-900 dark:text-white underline">Withdrawing your consent:</strong> If we are
             relying on your consent to process your personal information, you have the right to
             withdraw your consent at any time by contacting us.
           </p>
-          <h3 className="text-base font-medium text-zinc-100 pt-1">Account Information</h3>
+          <h3 className="text-base font-medium text-zinc-900 dark:text-zinc-100 pt-1">Account Information</h3>
           <p>
             You can review or terminate your account at any time by logging in to your account
             settings and deleting your account. Upon your request to terminate your account, we
@@ -637,7 +637,7 @@ export default function PrivacyPage() {
 
         {/* 10 */}
         <section id="DNT" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             10. Controls for Do-Not-Track Features
           </h2>
           <p>
@@ -649,34 +649,40 @@ export default function PrivacyPage() {
 
         {/* 11 */}
         <section id="uslaws" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             11. Do United States Residents Have Specific Privacy Rights?
           </h2>
-          <p className="italic text-zinc-400">
+          <p className="italic text-zinc-600 dark:text-zinc-400">
             In Short: Residents of California, Colorado, Connecticut, Delaware, Florida, Indiana,
             Iowa, Kentucky, Maryland, Minnesota, Montana, Nebraska, New Hampshire, New Jersey,
             Oregon, Rhode Island, Tennessee, Texas, Utah, or Virginia may have specific rights
             regarding their personal information.
           </p>
 
-          <div className="overflow-x-auto rounded-xl border border-zinc-800">
+          <div className="overflow-x-auto rounded-xl border border-stone-200 dark:border-zinc-800">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-zinc-950 border-b border-zinc-800 text-zinc-200 font-mono">
+                <tr className="bg-[#F4F2EC] border-b border-stone-200 text-zinc-800 dark:bg-zinc-950 dark:border-zinc-800 dark:text-zinc-200 font-mono">
                   <th className="p-3 w-1/3">Category</th>
                   <th className="p-3 w-1/2">Examples</th>
                   <th className="p-3 text-center">Collected</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/80">
+              <tbody className="divide-y divide-stone-200 dark:divide-zinc-800/80">
                 {US_CATEGORIES.map((row) => (
-                  <tr key={row.category} className="bg-[#09090B]">
-                    <td className="p-3 font-medium text-zinc-200 align-top">{row.category}</td>
-                    <td className="p-3 text-zinc-400 align-top">{row.examples}</td>
+                  <tr key={row.category} className="bg-white dark:bg-[#09090B]">
+                    <td className="p-3 font-medium text-zinc-900 dark:text-zinc-200 align-top">
+                      {row.category}
+                    </td>
+                    <td className="p-3 text-zinc-600 dark:text-zinc-400 align-top">
+                      {row.examples}
+                    </td>
                     <td className="p-3 text-center font-mono align-top">
                       <span
                         className={
-                          row.collected === 'YES' ? 'text-orange-400 font-semibold' : 'text-zinc-500'
+                          row.collected === 'YES'
+                            ? 'text-orange-600 dark:text-orange-400 font-semibold'
+                            : 'text-zinc-500'
                         }
                       >
                         {row.collected}
@@ -699,7 +705,7 @@ export default function PrivacyPage() {
             non-discrimination, or appeals), email us at{' '}
             <a
               href="mailto:kyt.support@gmail.com"
-              className="text-orange-400 hover:underline"
+              className="text-orange-600 dark:text-orange-400 hover:underline"
             >
               kyt.support@gmail.com
             </a>
@@ -709,7 +715,7 @@ export default function PrivacyPage() {
 
         {/* 12 */}
         <section id="policyupdates" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             12. Do We Make Updates to This Notice?
           </h2>
           <p>
@@ -721,14 +727,14 @@ export default function PrivacyPage() {
 
         {/* 13 */}
         <section id="contact" className="space-y-3">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             13. How Can You Contact Us About This Notice?
           </h2>
           <p>
             If you have questions or comments about this notice, you may email us at{' '}
             <a
               href="mailto:kyt.support@gmail.com"
-              className="text-orange-400 hover:underline"
+              className="text-orange-600 dark:text-orange-400 hover:underline"
             >
               kyt.support@gmail.com
             </a>
@@ -738,7 +744,7 @@ export default function PrivacyPage() {
 
         {/* 14 */}
         <section id="request" className="space-y-3 pb-8">
-          <h2 className="text-lg font-semibold text-white">
+          <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">
             14. How Can You Review, Update, or Delete the Data We Collect From You?
           </h2>
           <p>
@@ -748,7 +754,7 @@ export default function PrivacyPage() {
             directly inside Settings, or email{' '}
             <a
               href="mailto:kyt.support@gmail.com"
-              className="text-orange-400 hover:underline"
+              className="text-orange-600 dark:text-orange-400 hover:underline"
             >
               kyt.support@gmail.com
             </a>

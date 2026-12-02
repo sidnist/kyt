@@ -67,24 +67,26 @@ export default async function SharedThoughtPage({
           <img src="/logo.svg" alt="kyt" className="w-8 h-8 rounded-lg" />
         </Link>
 
-        <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950 p-8 text-center space-y-4">
-          <Flame className="w-6 h-6 mx-auto text-amber-400" />
+        <div className="rounded-2xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-8 text-center space-y-4">
+          <Flame className="w-6 h-6 mx-auto text-amber-600 dark:text-amber-400" />
           <div className="space-y-1.5">
-            <h1 className="text-lg font-semibold">This thought burned in the 24h wipe.</h1>
-            <p className="text-sm text-zinc-400 leading-relaxed">
+            <h1 className="text-lg font-semibold text-zinc-950 dark:text-white">
+              This thought burned in the 24h wipe.
+            </h1>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
               Every post on kyt vanishes at 00:00 UTC. Jump into today's live board before it
               resets again.
             </p>
           </div>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white text-black font-mono text-xs font-semibold hover:bg-zinc-200 transition"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-xs font-semibold transition"
           >
             Enter live board <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 
-        <p className="font-mono text-[11px] text-center text-zinc-600">
+        <p className="font-mono text-[11px] text-center text-zinc-500 dark:text-zinc-600">
           key your thoughts · wipes every 24h
         </p>
       </main>
@@ -100,13 +102,15 @@ export default async function SharedThoughtPage({
         <Link href="/">
           <img src="/logo.svg" alt="kyt" className="w-8 h-8 rounded-lg" />
         </Link>
-        <span className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400">
+        <span className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-white border border-stone-200 text-zinc-600 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-400">
           live · wipes at 00:00 UTC
         </span>
       </div>
 
       <div className="space-y-5 my-auto">
-        <article className={`rounded-2xl border p-5 space-y-4 ${styles.card}`}>
+        <article
+          className={`rounded-2xl border p-5 space-y-4 shadow-sm dark:shadow-none ${styles.card}`}
+        >
           <p className={`whitespace-pre-wrap break-words ${fontClass}`}>{thought.content}</p>
           <div
             className={`pt-3 border-t flex items-center justify-between font-mono text-xs ${styles.divider} ${styles.muted}`}
@@ -125,14 +129,14 @@ export default async function SharedThoughtPage({
 
         <Link
           href="/"
-          className="w-full py-3.5 px-4 rounded-2xl bg-white text-black font-mono text-xs font-semibold flex items-center justify-center gap-2 hover:bg-zinc-200 transition"
+          className="w-full py-3.5 px-4 rounded-2xl bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-xs font-semibold flex items-center justify-center gap-2 transition"
         >
           Echo, reply, or key yours on the live board
           <ArrowRight className="w-4 h-4" />
         </Link>
       </div>
 
-      <p className="font-mono text-[11px] text-center text-zinc-600">
+      <p className="font-mono text-[11px] text-center text-zinc-500 dark:text-zinc-600">
         anonymous publicly · saved in your private vault
       </p>
     </main>

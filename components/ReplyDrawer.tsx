@@ -102,7 +102,7 @@ export default function ReplyDrawer({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end md:items-center justify-center md:p-6"
+          className="fixed inset-0 z-50 bg-black/45 dark:bg-black/80 backdrop-blur-sm flex items-end md:items-center justify-center md:p-6"
           onClick={onClose}
         >
           <motion.div
@@ -111,17 +111,17 @@ export default function ReplyDrawer({
             exit={{ y: 40, opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[430px] md:max-w-lg max-h-[82dvh] bg-[#0E0E11] border-t md:border border-zinc-800 rounded-t-3xl md:rounded-3xl flex flex-col shadow-2xl overflow-hidden"
+            className="w-full max-w-[430px] md:max-w-lg max-h-[82dvh] bg-[#FAF9F6] dark:bg-[#0E0E11] border-t md:border border-stone-300/90 dark:border-zinc-800 rounded-t-3xl md:rounded-3xl flex flex-col shadow-2xl overflow-hidden"
           >
             {/* Header */}
-            <div className="px-5 py-4 border-b border-zinc-900 flex items-center justify-between">
-              <span className="font-mono text-xs uppercase tracking-widest text-zinc-400">
+            <div className="px-5 py-4 border-b border-stone-200/90 dark:border-zinc-900 flex items-center justify-between">
+              <span className="font-mono text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400">
                 Anonymous Thread
               </span>
               <button
                 type="button"
                 onClick={onClose}
-                className="text-zinc-500 hover:text-zinc-200 p-1 cursor-pointer"
+                className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 p-1 cursor-pointer"
                 aria-label="Close thread"
               >
                 <X className="w-4 h-4" />
@@ -129,11 +129,13 @@ export default function ReplyDrawer({
             </div>
 
             {/* Original Thought */}
-            <div className="px-5 py-3.5 bg-zinc-950/70 border-b border-zinc-900 space-y-1.5">
-              <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-200">
+            <div className="px-5 py-3.5 bg-[#F4F2EC] dark:bg-zinc-950/70 border-b border-stone-200/90 dark:border-zinc-900 space-y-1.5">
+              <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-zinc-900 text-white dark:bg-zinc-800 dark:text-zinc-200">
                 OP
               </span>
-              <p className="text-sm text-zinc-200 leading-relaxed">{thought.content}</p>
+              <p className="text-sm text-zinc-900 dark:text-zinc-200 leading-relaxed">
+                {thought.content}
+              </p>
             </div>
 
             {/* Replies list */}
@@ -150,21 +152,21 @@ export default function ReplyDrawer({
                 replies.map((r) => (
                   <div
                     key={r.id}
-                    className="rounded-xl bg-[#141418] border border-zinc-800/70 p-3 space-y-1.5"
+                    className="rounded-xl bg-white dark:bg-[#141418] border border-stone-200 dark:border-zinc-800/70 p-3 space-y-1.5"
                   >
                     <div className="flex items-center justify-between font-mono text-[11px]">
                       <span
                         className={`px-1.5 py-0.5 rounded ${
                           r.alias === 'OP'
-                            ? 'bg-zinc-100 text-black font-semibold'
-                            : 'bg-zinc-800 text-zinc-300'
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-black font-semibold'
+                            : 'bg-stone-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
                         }`}
                       >
                         {r.alias}
                       </span>
                       {r.is_mine && <span className="text-zinc-500">you</span>}
                     </div>
-                    <p className="text-sm text-zinc-200 leading-relaxed break-words">
+                    <p className="text-sm text-zinc-900 dark:text-zinc-200 leading-relaxed break-words">
                       {r.content}
                     </p>
                   </div>
@@ -173,9 +175,13 @@ export default function ReplyDrawer({
             </div>
 
             {/* Reply composer */}
-            <div className="p-4 border-t border-zinc-900 space-y-2">
-              {error && <p className="text-xs font-mono text-rose-400">{error}</p>}
-              {notice && <p className="text-xs font-mono text-amber-300">{notice}</p>}
+            <div className="p-4 border-t border-stone-200/90 dark:border-zinc-900 space-y-2">
+              {error && (
+                <p className="text-xs font-mono text-rose-700 dark:text-rose-400">{error}</p>
+              )}
+              {notice && (
+                <p className="text-xs font-mono text-amber-800 dark:text-amber-300">{notice}</p>
+              )}
               <div className="flex items-center gap-2">
                 <input
                   value={text}
@@ -188,13 +194,13 @@ export default function ReplyDrawer({
                       ? 'Reply anonymously (max 200 chars)...'
                       : 'Sign in to join this thread...'
                   }
-                  className="flex-1 bg-zinc-950 border border-zinc-800 rounded-full px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none focus:border-zinc-600"
+                  className="flex-1 bg-white dark:bg-zinc-950 border border-stone-300 dark:border-zinc-800 rounded-full px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none focus:border-zinc-500 dark:focus:border-zinc-600"
                 />
                 <button
                   type="button"
                   onClick={handleSend}
                   disabled={sending || (isSignedIn && !text.trim())}
-                  className="p-2.5 rounded-full bg-white text-black hover:bg-zinc-200 disabled:opacity-40 cursor-pointer"
+                  className="p-2.5 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 disabled:opacity-40 cursor-pointer"
                   aria-label="Send reply"
                 >
                   <ArrowUp className="w-4 h-4" />

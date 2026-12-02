@@ -7,13 +7,16 @@ import {
   Clock,
   Flame,
   Lock,
+  Moon,
   Plus,
   Radio,
   Settings,
   Shield,
+  Sun,
   TrendingUp,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { toggleTheme } from '@/lib/theme'
 import {
   FEED_FILTERS,
   FREQUENCY_MAP,
@@ -275,9 +278,9 @@ export default function KytShell({
   const promptText = initialCycle?.prompt ?? 'Say the thing you almost texted today.'
 
   return (
-    <div className="flex-1 w-full max-w-[430px] md:max-w-3xl lg:max-w-6xl mx-auto flex flex-col lg:flex-row lg:border-x lg:border-zinc-900">
+    <div className="flex-1 w-full max-w-[430px] md:max-w-3xl lg:max-w-6xl mx-auto flex flex-col lg:flex-row bg-[#FAF9F6] dark:bg-[#09090B] lg:border-x lg:border-stone-200/90 dark:lg:border-zinc-900">
       {/* Desktop Sticky Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-80 shrink-0 sticky top-0 h-dvh border-r border-zinc-900 p-6 justify-between bg-[#09090B]">
+      <aside className="hidden lg:flex lg:flex-col lg:w-80 shrink-0 sticky top-0 h-dvh border-r border-stone-200/90 dark:border-zinc-900 p-6 justify-between bg-[#FAF9F6] dark:bg-[#09090B]">
         <div className="space-y-6">
           {/* Brand + Wipe Countdown */}
           <div className="flex items-center justify-between gap-2">
@@ -285,8 +288,8 @@ export default function KytShell({
             <span
               className={`text-[11px] font-mono px-2.5 py-1 rounded-full border ${
                 isFinalHour
-                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                  : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                  ? 'bg-amber-500/15 border-amber-600/35 text-amber-900 dark:bg-amber-500/15 dark:border-amber-500/40 dark:text-amber-300'
+                  : 'bg-white border-stone-200 text-zinc-600 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-400'
               }`}
             >
               {isFinalHour ? 'FINAL HR ' : 'WIPE '}
@@ -298,7 +301,7 @@ export default function KytShell({
           <button
             type="button"
             onClick={() => openComposer()}
-            className="w-full py-3 rounded-2xl bg-white text-black font-mono text-xs font-semibold hover:bg-zinc-200 transition flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3 rounded-2xl bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Key your thought
@@ -311,8 +314,8 @@ export default function KytShell({
               onClick={() => setActiveTab('feed')}
               className={`w-full px-3.5 py-2.5 rounded-xl flex items-center gap-3 transition cursor-pointer ${
                 activeTab === 'feed'
-                  ? 'bg-zinc-900 text-white font-medium border border-zinc-800'
-                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-950 border border-transparent'
+                  ? 'bg-zinc-900 text-white font-medium border border-zinc-900 dark:bg-zinc-900 dark:text-white dark:border-zinc-800'
+                  : 'text-zinc-600 hover:text-zinc-900 hover:bg-stone-200/60 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-950 border border-transparent'
               }`}
             >
               <Flame className="w-4 h-4" />
@@ -327,8 +330,8 @@ export default function KytShell({
               }}
               className={`w-full px-3.5 py-2.5 rounded-xl flex items-center gap-3 transition cursor-pointer ${
                 activeTab === 'vault'
-                  ? 'bg-zinc-900 text-white font-medium border border-zinc-800'
-                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-950 border border-transparent'
+                  ? 'bg-zinc-900 text-white font-medium border border-zinc-900 dark:bg-zinc-900 dark:text-white dark:border-zinc-800'
+                  : 'text-zinc-600 hover:text-zinc-900 hover:bg-stone-200/60 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-950 border border-transparent'
               }`}
             >
               <Lock className="w-4 h-4" />
@@ -337,21 +340,21 @@ export default function KytShell({
           </nav>
 
           {/* Daily Prompt Card */}
-          <section className="rounded-2xl bg-zinc-950 border border-zinc-800/80 p-4 space-y-2.5">
+          <section className="rounded-2xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 p-4 space-y-2.5">
             <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500 uppercase tracking-wider">
               <span>{cycleLabel}</span>
-              <span className="flex items-center gap-1 text-emerald-400">
+              <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
                 <Radio className="w-3 h-3" /> live
               </span>
             </div>
-            <p className="text-sm font-medium leading-relaxed text-zinc-100">
+            <p className="text-sm font-medium leading-relaxed text-zinc-900 dark:text-zinc-100">
               {promptText}
             </p>
             <div className="pt-1">
               <button
                 type="button"
                 onClick={() => openComposer('daily-prompt')}
-                className="font-mono text-[11px] text-zinc-400 hover:text-white transition cursor-pointer"
+                className="font-mono text-[11px] text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white transition cursor-pointer"
               >
                 answer #daily-prompt {'->'}
               </button>
@@ -360,13 +363,13 @@ export default function KytShell({
         </div>
 
         {/* Bottom Account Controls */}
-        <div className="pt-4 border-t border-zinc-900">
+        <div className="pt-4 border-t border-stone-200/90 dark:border-zinc-900">
           {isSignedIn ? (
             <>
               {isAdmin && (
                 <a
                   href="/admin"
-                  className="mb-2 w-full px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 hover:bg-amber-500/20 flex items-center justify-center gap-2 font-mono text-xs transition"
+                  className="mb-2 w-full px-3 py-2.5 rounded-xl bg-amber-500/15 border border-amber-600/35 text-amber-900 hover:bg-amber-500/25 dark:bg-amber-500/10 dark:border-amber-500/30 dark:text-amber-300 dark:hover:bg-amber-500/20 flex items-center justify-center gap-2 font-mono text-xs transition"
                 >
                   <Shield className="w-3.5 h-3.5" />
                   admin console
@@ -376,7 +379,7 @@ export default function KytShell({
                 <button
                   type="button"
                   onClick={handleOpenActivity}
-                  className="relative px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-700 flex items-center justify-center gap-2 transition cursor-pointer"
+                  className="relative px-3 py-2.5 rounded-xl bg-white border border-stone-200 text-zinc-700 hover:text-zinc-950 hover:border-stone-300 dark:bg-zinc-950 dark:border-zinc-800 dark:text-zinc-300 dark:hover:text-white dark:hover:border-zinc-700 flex items-center justify-center gap-2 transition cursor-pointer"
                 >
                   <Bell className="w-3.5 h-3.5" />
                   activity
@@ -387,7 +390,7 @@ export default function KytShell({
                 <button
                   type="button"
                   onClick={() => setShowSettings(true)}
-                  className="px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-700 flex items-center justify-center gap-2 transition cursor-pointer"
+                  className="px-3 py-2.5 rounded-xl bg-white border border-stone-200 text-zinc-700 hover:text-zinc-950 hover:border-stone-300 dark:bg-zinc-950 dark:border-zinc-800 dark:text-zinc-300 dark:hover:text-white dark:hover:border-zinc-700 flex items-center justify-center gap-2 transition cursor-pointer"
                 >
                   <Settings className="w-3.5 h-3.5" />
                   settings
@@ -398,22 +401,32 @@ export default function KytShell({
             <button
               type="button"
               onClick={() => setShowAuth(true)}
-              className="w-full py-2.5 rounded-xl bg-zinc-100 text-black font-mono text-xs font-semibold hover:bg-zinc-200 transition cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-xs font-semibold transition cursor-pointer"
             >
               sign in with google
             </button>
           )}
 
-          <footer className="mt-4 pt-3 border-t border-zinc-900/80 flex items-center justify-between font-mono text-[10px] text-zinc-600">
+          <footer className="mt-4 pt-3 border-t border-stone-200/90 dark:border-zinc-900/80 flex items-center justify-between font-mono text-[10px] text-zinc-500 dark:text-zinc-600">
             <span>© {new Date().getFullYear()} kyt</span>
             <div className="flex items-center gap-2.5">
-              <a href="/privacy" className="hover:text-zinc-300 transition">
+              <a href="/privacy" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
                 privacy
               </a>
               <span>·</span>
-              <a href="/terms" className="hover:text-zinc-300 transition">
+              <a href="/terms" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
                 terms
               </a>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label="Toggle color theme"
+                title="Toggle color theme"
+                className="ml-0.5 p-1.5 rounded-full bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white hover:border-stone-300 dark:hover:border-zinc-700 transition cursor-pointer"
+              >
+                <Sun className="w-3.5 h-3.5 hidden dark:block" />
+                <Moon className="w-3.5 h-3.5 block dark:hidden" />
+              </button>
             </div>
           </footer>
         </div>
@@ -422,14 +435,14 @@ export default function KytShell({
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Mobile & Tablet Header */}
-        <header className="lg:hidden sticky top-0 z-30 bg-[#09090B]/90 backdrop-blur-md border-b border-zinc-900 px-4 py-3 flex items-center justify-between">
+        <header className="lg:hidden sticky top-0 z-30 bg-[#FAF9F6]/90 dark:bg-[#09090B]/90 backdrop-blur-md border-b border-stone-200/90 dark:border-zinc-900 px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <img src="/logo.svg" alt="kyt" className="w-7 h-7 rounded-md" />
             <span
               className={`text-[11px] font-mono px-2 py-0.5 rounded-full border ${
                 isFinalHour
-                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                  : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                  ? 'bg-amber-500/15 border-amber-600/35 text-amber-900 dark:bg-amber-500/15 dark:border-amber-500/40 dark:text-amber-300'
+                  : 'bg-white border-stone-200 text-zinc-600 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-400'
               }`}
             >
               {isFinalHour ? 'FINAL HR ' : 'WIPE '}
@@ -437,66 +450,78 @@ export default function KytShell({
             </span>
           </div>
 
-          {isSignedIn ? (
-            <div className="flex items-center gap-1.5">
-              {isAdmin && (
-                <a
-                  href="/admin"
-                  className="p-2 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:text-amber-200 transition"
-                  aria-label="Open admin console"
-                >
-                  <Shield className="w-3.5 h-3.5" />
-                </a>
-              )}
-              <button
-                type="button"
-                onClick={handleOpenActivity}
-                className="relative p-2 rounded-full bg-zinc-900/80 border border-zinc-800 text-zinc-400 hover:text-white transition cursor-pointer"
-                aria-label="Open activity"
-              >
-                <Bell className="w-3.5 h-3.5" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowSettings(true)}
-                className="p-2 rounded-full bg-zinc-900/80 border border-zinc-800 text-zinc-400 hover:text-white transition cursor-pointer"
-                aria-label="Open settings"
-              >
-                <Settings className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ) : (
+          <div className="flex items-center gap-1.5">
             <button
-              onClick={() => setShowAuth(true)}
-              className="text-xs font-mono px-3 py-1.5 rounded-full bg-zinc-100 text-black font-medium hover:bg-zinc-200 cursor-pointer"
+              type="button"
+              onClick={toggleTheme}
+              className="p-2 rounded-full bg-white dark:bg-zinc-900/80 border border-stone-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition cursor-pointer"
+              aria-label="Toggle color theme"
             >
-              sign in
+              <Sun className="w-3.5 h-3.5 hidden dark:block" />
+              <Moon className="w-3.5 h-3.5 block dark:hidden" />
             </button>
-          )}
+
+            {isSignedIn ? (
+              <>
+                {isAdmin && (
+                  <a
+                    href="/admin"
+                    className="p-2 rounded-full bg-amber-500/15 border border-amber-600/35 text-amber-900 hover:bg-amber-500/25 dark:bg-amber-500/15 dark:border-amber-500/30 dark:text-amber-300 dark:hover:text-amber-200 transition"
+                    aria-label="Open admin console"
+                  >
+                    <Shield className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={handleOpenActivity}
+                  className="relative p-2 rounded-full bg-white dark:bg-zinc-900/80 border border-stone-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition cursor-pointer"
+                  aria-label="Open activity"
+                >
+                  <Bell className="w-3.5 h-3.5" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSettings(true)}
+                  className="p-2 rounded-full bg-white dark:bg-zinc-900/80 border border-stone-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition cursor-pointer"
+                  aria-label="Open settings"
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                </button>
+              </>
+            ) : (
+              <button
+                onClick={() => setShowAuth(true)}
+                className="text-xs font-mono px-3 py-1.5 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-medium transition cursor-pointer"
+              >
+                sign in
+              </button>
+            )}
+          </div>
         </header>
 
         <main className="flex-1 px-4 pt-4 pb-24 lg:px-8 lg:py-7 lg:pb-12 space-y-5">
           {activeTab === 'feed' && (
             <>
               {/* Mobile/Tablet Prompt Card (Desktop displays this in sidebar) */}
-              <section className="lg:hidden rounded-2xl bg-zinc-950 border border-zinc-800/80 p-4 space-y-2.5">
+              <section className="lg:hidden rounded-2xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 p-4 space-y-2.5">
                 <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500 uppercase tracking-wider">
                   <span>{cycleLabel}</span>
-                  <span className="flex items-center gap-1 text-emerald-400">
+                  <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
                     <Radio className="w-3 h-3" /> live
                   </span>
                 </div>
-                <p className="text-base font-medium leading-snug text-zinc-100">
+                <p className="text-base font-medium leading-snug text-zinc-900 dark:text-zinc-100">
                   {promptText}
                 </p>
                 <div className="pt-0.5">
                   <button
                     type="button"
                     onClick={() => openComposer('daily-prompt')}
-                    className="font-mono text-[11px] text-zinc-400 hover:text-white transition cursor-pointer"
+                    className="font-mono text-[11px] text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white transition cursor-pointer"
                   >
                     answer #daily-prompt {'->'}
                   </button>
@@ -513,8 +538,8 @@ export default function KytShell({
                       onClick={() => setActiveFilter(f.id)}
                       className={`shrink-0 px-3 py-1.5 rounded-full font-mono text-xs border transition cursor-pointer ${
                         activeFilter === f.id
-                          ? 'bg-zinc-100 text-black border-zinc-100 font-medium'
-                          : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:border-zinc-700'
+                          ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-black dark:border-white font-medium'
+                          : 'bg-white text-zinc-600 border-stone-200 hover:border-stone-300 hover:text-zinc-900 dark:bg-zinc-950 dark:text-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-700 dark:hover:text-zinc-200'
                       }`}
                     >
                       {f.label}
@@ -528,14 +553,14 @@ export default function KytShell({
                       {visibleThoughts.length}{' '}
                       {visibleThoughts.length === 1 ? 'thought' : 'thoughts'}
                     </span>
-                    <div className="inline-flex p-0.5 rounded-lg bg-zinc-950 border border-zinc-800/80 font-mono text-[11px]">
+                    <div className="inline-flex p-0.5 rounded-lg bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 font-mono text-[11px]">
                       <button
                         type="button"
                         onClick={() => setSortBy('fresh')}
                         className={`px-2.5 py-1 rounded-md flex items-center gap-1 transition cursor-pointer ${
                           sortBy === 'fresh'
-                            ? 'bg-zinc-800 text-white font-medium'
-                            : 'text-zinc-500 hover:text-zinc-300'
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-800 dark:text-white font-medium'
+                            : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300'
                         }`}
                       >
                         <Clock className="w-3 h-3" />
@@ -546,8 +571,8 @@ export default function KytShell({
                         onClick={() => setSortBy('top')}
                         className={`px-2.5 py-1 rounded-md flex items-center gap-1 transition cursor-pointer ${
                           sortBy === 'top'
-                            ? 'bg-zinc-800 text-white font-medium'
-                            : 'text-zinc-500 hover:text-zinc-300'
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-800 dark:text-white font-medium'
+                            : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300'
                         }`}
                       >
                         <TrendingUp className="w-3 h-3" />
@@ -562,20 +587,20 @@ export default function KytShell({
 
           {activeTab === 'feed' ? (
             visibleThoughts.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-zinc-800 p-10 text-center space-y-3">
+              <div className="rounded-2xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white/60 dark:bg-transparent p-10 text-center space-y-3">
                 <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
                   {activeFilter === 'all'
                     ? 'Board is fresh'
                     : `Nothing in ${FREQUENCY_MAP[activeFilter].label} yet`}
                 </p>
-                <p className="text-sm text-zinc-400">
+                <p className="text-sm text-zinc-600 dark:text-zinc-400">
                   {activeFilter === 'all'
                     ? `Be the first to drop a thought in ${cycleLabel}.`
                     : 'Start this frequency before the board wipes at 00:00 UTC.'}
                 </p>
                 <button
                   onClick={() => openComposer()}
-                  className="inline-flex items-center gap-1.5 text-xs font-mono px-4 py-2 rounded-full bg-zinc-100 text-black font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-mono px-4 py-2 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-medium transition cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   {activeFilter === 'all'
@@ -612,14 +637,14 @@ export default function KytShell({
             />
           )}
 
-          <footer className="lg:hidden pt-6 pb-2 flex items-center justify-center gap-3 font-mono text-[10px] text-zinc-600">
+          <footer className="lg:hidden pt-6 pb-2 flex items-center justify-center gap-3 font-mono text-[10px] text-zinc-500 dark:text-zinc-600">
             <span>© {new Date().getFullYear()} kyt</span>
             <span>·</span>
-            <a href="/privacy" className="hover:text-zinc-300 transition">
+            <a href="/privacy" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
               privacy
             </a>
             <span>·</span>
-            <a href="/terms" className="hover:text-zinc-300 transition">
+            <a href="/terms" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
               terms
             </a>
           </footer>
@@ -627,11 +652,13 @@ export default function KytShell({
       </div>
 
       {/* Mobile & Tablet Bottom Bar */}
-      <nav className="lg:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] md:max-w-3xl bg-[#09090B]/95 backdrop-blur-md border-t border-zinc-900 px-6 py-3 flex items-center justify-between z-30">
+      <nav className="lg:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] md:max-w-3xl bg-[#FAF9F6]/95 dark:bg-[#09090B]/95 backdrop-blur-md border-t border-stone-200/90 dark:border-zinc-900 px-6 py-3 flex items-center justify-between z-30">
         <button
           onClick={() => setActiveTab('feed')}
           className={`flex flex-col items-center gap-1 text-[11px] font-mono cursor-pointer ${
-            activeTab === 'feed' ? 'text-white' : 'text-zinc-500'
+            activeTab === 'feed'
+              ? 'text-zinc-950 dark:text-white font-semibold'
+              : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
           }`}
         >
           <Flame className="w-5 h-5" />
@@ -640,7 +667,7 @@ export default function KytShell({
 
         <button
           onClick={() => openComposer()}
-          className="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white text-black font-mono text-xs font-semibold hover:bg-zinc-200 transition cursor-pointer"
+          className="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-xs font-semibold transition cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           key
@@ -652,7 +679,9 @@ export default function KytShell({
             router.refresh()
           }}
           className={`flex flex-col items-center gap-1 text-[11px] font-mono cursor-pointer ${
-            activeTab === 'vault' ? 'text-white' : 'text-zinc-500'
+            activeTab === 'vault'
+              ? 'text-zinc-950 dark:text-white font-semibold'
+              : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-300'
           }`}
         >
           <Lock className="w-5 h-5" />

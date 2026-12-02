@@ -152,7 +152,7 @@ export default function ThoughtCard({
 
   return (
     <article
-      className={`relative rounded-2xl border p-4 space-y-3.5 transition ${styles.card} ${
+      className={`relative rounded-2xl border p-4 space-y-3.5 shadow-sm dark:shadow-none transition ${styles.card} ${
         thought.echo_count >= 50 ? 'ring-1 ring-amber-400/40' : ''
       }`}
     >
@@ -236,16 +236,18 @@ export default function ThoughtCard({
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 bottom-7 z-20 w-44 rounded-xl bg-[#141418] border border-zinc-800 text-zinc-200 shadow-xl py-1 text-xs font-mono">
+              <div className="absolute right-0 bottom-7 z-20 w-44 rounded-xl bg-white text-zinc-900 border border-stone-200 shadow-lg dark:bg-[#111114] dark:text-zinc-100 dark:border-zinc-800 py-1 text-xs font-mono">
                 {thought.is_mine ? (
                   confirmDelete ? (
                     <div className="px-3 py-2 space-y-2">
-                      <p className="text-[11px] text-zinc-400">Delete from feed & vault?</p>
+                      <p className="text-[11px] text-zinc-600 dark:text-zinc-400">
+                        Delete from feed & vault?
+                      </p>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setConfirmDelete(false)}
-                          className="flex-1 py-1 rounded bg-zinc-800 text-zinc-300 text-[11px] cursor-pointer"
+                          className="flex-1 py-1 rounded bg-stone-100 text-zinc-700 hover:bg-stone-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700 text-[11px] cursor-pointer"
                         >
                           cancel
                         </button>
@@ -263,7 +265,7 @@ export default function ThoughtCard({
                     <button
                       type="button"
                       onClick={() => setConfirmDelete(true)}
-                      className="w-full px-3 py-2 flex items-center gap-2 hover:bg-zinc-800 text-rose-400 text-left cursor-pointer"
+                      className="w-full px-3 py-2 flex items-center gap-2 hover:bg-stone-100 dark:hover:bg-zinc-800 text-rose-600 dark:text-rose-400 text-left cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       Delete post
@@ -274,15 +276,15 @@ export default function ThoughtCard({
                     <button
                       type="button"
                       onClick={handleReport}
-                      className="w-full px-3 py-2 flex items-center gap-2 hover:bg-zinc-800 text-left cursor-pointer"
+                      className="w-full px-3 py-2 flex items-center gap-2 hover:bg-stone-100 dark:hover:bg-zinc-800 text-left cursor-pointer"
                     >
-                      <Flag className="w-3.5 h-3.5 text-amber-400" />
+                      <Flag className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                       Report post
                     </button>
                     <button
                       type="button"
                       onClick={handleBlock}
-                      className="w-full px-3 py-2 flex items-center gap-2 hover:bg-zinc-800 text-rose-400 text-left cursor-pointer"
+                      className="w-full px-3 py-2 flex items-center gap-2 hover:bg-stone-100 dark:hover:bg-zinc-800 text-rose-600 dark:text-rose-400 text-left cursor-pointer"
                     >
                       <Ban className="w-3.5 h-3.5" />
                       Block author

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --font-sans: var(--font-jakarta), sans-serif;
@@ -8,9 +9,14 @@
 }
 
 body {
-  background-color: #050507;
-  color: #f4f4f5;
+  background-color: #F2F0EB;
+  color: #18181B;
   -webkit-font-smoothing: antialiased;
+}
+
+html.dark body {
+  background-color: #050507;
+  color: #F4F4F5;
 }
 
 /* Rare unlockable card surface textures */

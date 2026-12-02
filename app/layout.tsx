@@ -24,13 +24,19 @@ export const viewport: Viewport = {
   themeColor: '#09090B',
 }
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('kyt-theme');var root=document.documentElement;if(t==='light'){root.classList.remove('dark');root.style.colorScheme='light';var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#FAF9F6');}else{root.classList.add('dark');root.style.colorScheme='dark';}}catch(e){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}})();`
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${jakarta.variable} ${jetbrains.variable} ${instrument.variable} ${oswald.variable}`}
+      suppressHydrationWarning
+      className={`dark ${jakarta.variable} ${jetbrains.variable} ${instrument.variable} ${oswald.variable}`}
     >
-      <body className="min-h-dvh bg-[#050507] font-sans text-zinc-100 flex justify-center">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-dvh bg-[#F2F0EB] dark:bg-[#050507] font-sans text-zinc-900 dark:text-zinc-100 flex justify-center">
         <div className="min-h-dvh w-full flex flex-col">
           {children}
         </div>
