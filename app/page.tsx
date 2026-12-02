@@ -152,6 +152,7 @@ export default async function HomePage({
     }
   }
 
+  let initialMockReload = false
   if (
     process.env.NODE_ENV === 'development' &&
     !process.env.VERCEL &&
@@ -164,6 +165,9 @@ export default async function HomePage({
       )
       initialThoughts = getDevMockThoughts()
       initialActivity = getDevMockNotifications()
+    }
+    if (resolvedParams.mock_reload === '1') {
+      initialMockReload = true
     }
   }
 
@@ -180,6 +184,7 @@ export default async function HomePage({
       userEmail={user?.email ?? null}
       isSignedIn={Boolean(user)}
       isAdmin={isAdmin}
+      initialMockReload={initialMockReload}
     />
   )
 }

@@ -67,7 +67,7 @@ Unlocked permanently through participation and verified server-side (tucked neat
 | **Newsprint** | Founding Cohort | Post during Cycles `#001–#010` |
 | **Gilded** | Cycle Survivor | Win `1` Cycle Survivor |
 | **Ember** | Resonance | Accumulate `25+` total echoes across your thoughts |
-| **Blueprint** | Conversation Starter | Receive `10+` replies on a single thought |
+| **Blueprint** | Conversation Starter | Receive `10+` replies from others on a single thought |
 | **Static** | Final Hour | Post in the final hour before `00:00 UTC` |
 | **Kraft** | Regular | Post across `7` distinct cycles |
 | **Monolith** | 3× Survivor | Win `3` Cycle Survivors |
@@ -126,23 +126,26 @@ kyt/
 │   └── page.tsx                # Main server-hydrated board entry
 ├── components/
 │   ├── KytShell.tsx            # Responsive desktop sidebar + mobile shell & theme switch
+│   ├── MasonryColumns.tsx      # Staggered 2-column masonry layout (md+)
 │   ├── ThoughtCard.tsx         # Surface-styled thought card, tags & actions
 │   ├── ComposerDrawer.tsx      # Tactile composer, swipe picker & rare skins view
 │   ├── ReplyDrawer.tsx         # Anonymous OP / #01 thread drawer
 │   ├── VaultView.tsx           # Private Vault & Cycle Survivors archive
 │   ├── ShareModal.tsx          # Offscreen HTML5 Canvas 9:16 Story PNG generator
-│   ├── ActivityDrawer.tsx      # Replies, echo milestones & Survivor notifications
+│   ├── ActivityDrawer.tsx      # Replies, milestones, skin unlocks & Survivor alerts
 │   ├── SettingsDrawer.tsx      # Appearance, presets, rare skins, export & blocks
 │   ├── SignInModal.tsx         # Google OAuth sign-in modal
 │   └── AdminConsole.tsx        # Admin moderation & prompt queue UI
 ├── lib/
 │   ├── supabase/               # Browser, SSR server, proxy & admin clients
 │   ├── frequencies.ts          # Channels & allowance constants
+│   ├── masonry.ts              # Deterministic height estimator & 2-column balancer
 │   ├── surfaces.ts             # Base & rare surface palettes + font classes
 │   ├── tags.ts                 # Live cycle traction tag engine
 │   ├── theme.ts                # Synchronized Dark / Light mode store & helpers
 │   ├── unlocks.ts              # 7 milestone skin definitions & progress helpers
-│   ├── unlocks-server.ts       # Server-side milestone unlock calculation
+│   ├── unlocks-server.ts       # Server-side milestone unlocks & notification sync
+│   ├── useFeedUpdates.ts       # Throttled feed polling & floating reload pill hook
 │   ├── moderation.ts           # Text sanitization & moderation pipeline
 │   ├── security.ts             # Request origin & input validation helpers
 │   └── admin.ts                # Admin authorization guard
@@ -181,7 +184,7 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 > [!TIP]
-> Visit `http://localhost:3000/?mock_tags=1` during `npm run dev` to preview all 12 card surfaces (5 base + 7 rare skins) and all 4 live traction tags across both Dark and Light mode without creating extra accounts. This preview is strictly development-only and stripped from production builds.
+> Visit `http://localhost:3000/?mock_tags=1&mock_reload=1` during `npm run dev` to preview all 12 card surfaces (5 base + 7 rare skins), all 4 live traction tags, all Activity notification types, and the floating reload pill across both Dark and Light mode without creating extra accounts. These previews are strictly development-only and stripped from production builds.
 
 ### 4. Production build check
 

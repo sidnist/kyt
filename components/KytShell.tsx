@@ -1,8 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
+  ArrowUp,
   Bell,
   Clock,
   Flame,
@@ -10,13 +12,16 @@ import {
   Moon,
   Plus,
   Radio,
+  RefreshCw,
   Settings,
   Shield,
   Sun,
   TrendingUp,
+  X,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { toggleTheme } from '@/lib/theme'
+import { useFeedUpdates, type FeedReloadPillMode } from '@/lib/useFeedUpdates'
 import {
   FEED_FILTERS,
   FREQUENCY_MAP,
@@ -68,6 +73,7 @@ export default function KytShell({
   userEmail,
   isSignedIn,
   isAdmin,
+  initialMockReload = false,
 }: {
   initialCycle: Cycle | null
   initialThoughts: PublicThought[]
@@ -80,8 +86,11 @@ export default function KytShell({
   userEmail: string | null
   isSignedIn: boolean
   isAdmin: boolean
+  initialMockReload?: boolean
 }) {
   const router = useRouter()
+  const [isRefreshingFeed, startRefreshTransition] = useTransition()
+  const [reloadingFromMode, setReloadingFromMode] = useState<FeedReloadPillMode>(null)
   const [thoughts, setThoughts] = useState<PublicThought[]>(initialThoughts)
   const [vaultThoughts, setVaultThoughts] = useState<VaultThought[]>(initialVault)
   const [remainingInCycle, setRemainingInCycle] = useState<number | null>(
@@ -141,6 +150,56 @@ export default function KytShell({
     const timer = setInterval(tick, 1000)
     return () => clearInterval(timer)
   }, [initialCycle?.ends_at, router])
+
+  const hasOpenOverlay =
+    showComposer ||
+    showSettings ||
+    showActivity ||
+    Boolean(activeThread) ||
+    Boolean(shareThought) ||
+    showAuth
+
+  const {
+    pillMode,
+    matchingNewCount,
+    dismissPill,
+    resetAfterReload,
+    resetOnTabSwitch,
+    markLocalThoughtId,
+  } = useFeedUpdates({
+    initialThoughts,
+    thoughts,
+    activeTab,
+    activeFilter,
+    hasOpenOverlay,
+    initialMockReload,
+  })
+
+  const visiblePillMode: FeedReloadPillMode = isRefreshingFeed
+    ? (reloadingFromMode ?? pillMode ?? 'stale')
+    : pillMode
+
+  function handleSwitchTab(nextTab: 'feed' | 'vault') {
+    if (nextTab !== activeTab) {
+      resetOnTabSwitch()
+    }
+    setActiveTab(nextTab)
+    if (nextTab === 'vault') {
+      router.refresh()
+    }
+  }
+
+  function handleReloadFeed() {
+    if (isRefreshingFeed) return
+    setReloadingFromMode(pillMode)
+    resetAfterReload()
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+    startRefreshTransition(() => {
+      router.refresh()
+    })
+  }
 
   const isDevMock =
     process.env.NODE_ENV === 'development' &&
@@ -247,6 +306,7 @@ export default function KytShell({
     nextUnlocks?: UnlockStatus,
     newNotifications?: ActivityItem[]
   ) {
+    markLocalThoughtId(newThought.id)
     setThoughts((prev) => [newThought, ...prev])
     setVaultThoughts((prev) => [
       {
@@ -293,6 +353,7 @@ export default function KytShell({
   }
 
   function handleVaultDelete(deletedId: string) {
+    markLocalThoughtId(deletedId)
     setVaultThoughts((prev) => prev.filter((item) => item.id !== deletedId))
     setThoughts((prev) => prev.filter((item) => item.id !== deletedId))
   }
@@ -334,7 +395,7 @@ export default function KytShell({
           <nav className="space-y-1.5 font-mono text-xs">
             <button
               type="button"
-              onClick={() => setActiveTab('feed')}
+              onClick={() => handleSwitchTab('feed')}
               className={`w-full px-3.5 py-2.5 rounded-xl flex items-center gap-3 transition cursor-pointer ${
                 activeTab === 'feed'
                   ? 'bg-zinc-900 text-white font-medium border border-zinc-900 dark:bg-zinc-900 dark:text-white dark:border-zinc-800'
@@ -347,10 +408,7 @@ export default function KytShell({
 
             <button
               type="button"
-              onClick={() => {
-                setActiveTab('vault')
-                router.refresh()
-              }}
+              onClick={() => handleSwitchTab('vault')}
               className={`w-full px-3.5 py-2.5 rounded-xl flex items-center gap-3 transition cursor-pointer ${
                 activeTab === 'vault'
                   ? 'bg-zinc-900 text-white font-medium border border-zinc-900 dark:bg-zinc-900 dark:text-white dark:border-zinc-800'
@@ -556,8 +614,85 @@ export default function KytShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 pt-4 pb-24 lg:px-8 lg:py-7 lg:pb-12 space-y-5">
-          {activeTab === 'feed' && (
+        <main className="flex-1 px-4 pt-4 pb-24 lg:px-8 lg:py-7 lg:pb-12">
+          {/* Zero-height sticky floating feed reload pill */}
+          <div className="sticky top-16 lg:top-5 z-20 h-0 overflow-visible flex justify-center pointer-events-none">
+            <AnimatePresence>
+              {visiblePillMode && (
+                <motion.div
+                  key={visiblePillMode}
+                  initial={{ opacity: 0, y: -12, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -10, scale: 0.96 }}
+                  transition={{ duration: 0.18, ease: 'easeOut' }}
+                  className={`pointer-events-auto h-fit font-mono text-xs rounded-full border pl-3.5 pr-2 py-1.5 inline-flex items-center gap-2 transition ${
+                    visiblePillMode === 'new'
+                      ? 'bg-zinc-900 text-white border-zinc-800 shadow-lg dark:bg-white dark:text-black dark:border-zinc-200'
+                      : 'bg-white/95 text-zinc-800 border-stone-300 shadow-md backdrop-blur-md dark:bg-zinc-900/95 dark:text-zinc-200 dark:border-zinc-700'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    disabled={isRefreshingFeed}
+                    onClick={handleReloadFeed}
+                    className="inline-flex items-center gap-2 cursor-pointer disabled:opacity-70"
+                  >
+                    {visiblePillMode === 'new' ? (
+                      <>
+                        <span className="w-1.5 h-1.5 rounded-full bg-orange-500 shrink-0" />
+                        {isRefreshingFeed ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        ) : (
+                          <ArrowUp className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span className="font-medium">
+                          {isRefreshingFeed
+                            ? 'Refreshing...'
+                            : matchingNewCount === 1
+                              ? '1 new thought'
+                              : `${Math.min(matchingNewCount, 50)}${
+                                  matchingNewCount > 50 ? '+' : ''
+                                } new thoughts`}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCw
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            isRefreshingFeed ? 'animate-spin' : ''
+                          }`}
+                        />
+                        <span className="font-medium">
+                          {isRefreshingFeed ? 'Refreshing...' : 'Refresh feed'}
+                        </span>
+                      </>
+                    )}
+                  </button>
+
+                  {!isRefreshingFeed && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        dismissPill()
+                      }}
+                      aria-label="Dismiss feed refresh prompt"
+                      className={`p-1 rounded-full transition cursor-pointer ${
+                        visiblePillMode === 'new'
+                          ? 'text-zinc-400 hover:text-white hover:bg-white/15 dark:text-zinc-500 dark:hover:text-black dark:hover:bg-black/10'
+                          : 'text-zinc-500 hover:text-zinc-900 hover:bg-stone-200/70 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-800'
+                      }`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          <div className="space-y-5">
+            {activeTab === 'feed' && (
             <>
               {/* Mobile/Tablet Prompt Card (Desktop displays this in sidebar) */}
               <section className="lg:hidden rounded-2xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 p-4 space-y-2.5">
@@ -674,9 +809,10 @@ export default function KytShell({
                     onShare={(selected) => setShareThought(selected)}
                     onEchoChange={handleEchoChange}
                     onDelete={handleVaultDelete}
-                    onBlocked={(id) =>
+                    onBlocked={(id) => {
+                      markLocalThoughtId(id)
                       setThoughts((prev) => prev.filter((item) => item.id !== id))
-                    }
+                    }}
                   />
                 )}
               />
@@ -702,13 +838,14 @@ export default function KytShell({
               terms
             </a>
           </footer>
+          </div>
         </main>
       </div>
 
       {/* Mobile & Tablet Bottom Bar */}
       <nav className="lg:hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] md:max-w-3xl bg-[#FAF9F6]/95 dark:bg-[#09090B]/95 backdrop-blur-md border-t border-stone-200/90 dark:border-zinc-900 px-6 py-3 flex items-center justify-between z-30">
         <button
-          onClick={() => setActiveTab('feed')}
+          onClick={() => handleSwitchTab('feed')}
           className={`flex flex-col items-center gap-1 text-[11px] font-mono cursor-pointer ${
             activeTab === 'feed'
               ? 'text-zinc-950 dark:text-white font-semibold'
@@ -728,10 +865,7 @@ export default function KytShell({
         </button>
 
         <button
-          onClick={() => {
-            setActiveTab('vault')
-            router.refresh()
-          }}
+          onClick={() => handleSwitchTab('vault')}
           className={`flex flex-col items-center gap-1 text-[11px] font-mono cursor-pointer ${
             activeTab === 'vault'
               ? 'text-zinc-950 dark:text-white font-semibold'
