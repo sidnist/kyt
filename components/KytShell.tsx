@@ -36,6 +36,7 @@ import type {
 import SignInModal from './SignInModal'
 import ComposerDrawer from './ComposerDrawer'
 import ThoughtCard from './ThoughtCard'
+import MasonryColumns, { estimateThoughtHeight } from './MasonryColumns'
 import ReplyDrawer from './ReplyDrawer'
 import VaultView from './VaultView'
 import ShareModal from './ShareModal'
@@ -88,6 +89,7 @@ export default function KytShell({
   )
   const [settings, setSettings] = useState<UserSettings>(initialSettings)
   const [activity, setActivity] = useState<ActivityItem[]>(initialActivity)
+  const [currentUnlocks, setCurrentUnlocks] = useState<UnlockStatus>(unlockStatus)
   const [activeTab, setActiveTab] = useState<'feed' | 'vault'>('feed')
   const [activeFilter, setActiveFilter] = useState<FeedFilter>('all')
   const [composerFrequency, setComposerFrequency] = useState<FrequencyId>('daily-prompt')
@@ -122,6 +124,10 @@ export default function KytShell({
   }, [initialActivity])
 
   useEffect(() => {
+    setCurrentUnlocks(unlockStatus)
+  }, [unlockStatus])
+
+  useEffect(() => {
     wipeRefreshed.current = false
     const tick = () => {
       const ms = getRemainingMs(initialCycle?.ends_at)
@@ -135,6 +141,11 @@ export default function KytShell({
     const timer = setInterval(tick, 1000)
     return () => clearInterval(timer)
   }, [initialCycle?.ends_at, router])
+
+  const isDevMock =
+    process.env.NODE_ENV === 'development' &&
+    (thoughts.some((t) => t.id.startsWith('dev-mock-')) ||
+      activity.some((a) => a.id.startsWith('dev-mock-')))
 
   const isFinalHour = remainingMs !== null && remainingMs > 0 && remainingMs <= 3_600_000
   const unreadCount = useMemo(
@@ -182,6 +193,7 @@ export default function KytShell({
 
   async function handleOpenActivity() {
     setShowActivity(true)
+    if (isDevMock) return
     try {
       const res = await fetch('/api/notifications')
       if (res.ok) {
@@ -229,7 +241,12 @@ export default function KytShell({
     router.refresh()
   }
 
-  function handleThoughtCreated(newThought: PublicThought, nextRemaining?: number) {
+  function handleThoughtCreated(
+    newThought: PublicThought,
+    nextRemaining?: number,
+    nextUnlocks?: UnlockStatus,
+    newNotifications?: ActivityItem[]
+  ) {
     setThoughts((prev) => [newThought, ...prev])
     setVaultThoughts((prev) => [
       {
@@ -251,6 +268,12 @@ export default function KytShell({
       setRemainingInCycle(nextRemaining)
     } else if (remainingInCycle !== null) {
       setRemainingInCycle(Math.max(0, remainingInCycle - 1))
+    }
+    if (nextUnlocks) {
+      setCurrentUnlocks(nextUnlocks)
+    }
+    if (Array.isArray(newNotifications) && newNotifications.length > 0) {
+      setActivity((prev) => [...newNotifications, ...prev].slice(0, 30))
     }
   }
 
@@ -398,13 +421,28 @@ export default function KytShell({
               </div>
             </>
           ) : (
-            <button
-              type="button"
-              onClick={() => setShowAuth(true)}
-              className="w-full py-2.5 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-xs font-semibold transition cursor-pointer"
-            >
-              sign in with google
-            </button>
+            <div className="space-y-2">
+              {isDevMock && (
+                <button
+                  type="button"
+                  onClick={handleOpenActivity}
+                  className="relative w-full px-3 py-2.5 rounded-xl bg-white border border-stone-200 text-zinc-700 hover:text-zinc-950 hover:border-stone-300 dark:bg-zinc-950 dark:border-zinc-800 dark:text-zinc-300 dark:hover:text-white dark:hover:border-zinc-700 flex items-center justify-center gap-2 font-mono text-xs transition cursor-pointer"
+                >
+                  <Bell className="w-3.5 h-3.5" />
+                  activity
+                  {unreadCount > 0 && (
+                    <span className="w-2 h-2 rounded-full bg-rose-500" />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowAuth(true)}
+                className="w-full py-2.5 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-xs font-semibold transition cursor-pointer"
+              >
+                sign in with google
+              </button>
+            </div>
           )}
 
           <footer className="mt-4 pt-3 border-t border-stone-200/90 dark:border-zinc-900/80 flex items-center justify-between font-mono text-[10px] text-zinc-500 dark:text-zinc-600">
@@ -493,12 +531,27 @@ export default function KytShell({
                 </button>
               </>
             ) : (
-              <button
-                onClick={() => setShowAuth(true)}
-                className="text-xs font-mono px-3 py-1.5 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-medium transition cursor-pointer"
-              >
-                sign in
-              </button>
+              <>
+                {isDevMock && (
+                  <button
+                    type="button"
+                    onClick={handleOpenActivity}
+                    className="relative p-2 rounded-full bg-white dark:bg-zinc-900/80 border border-stone-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition cursor-pointer"
+                    aria-label="Open activity"
+                  >
+                    <Bell className="w-3.5 h-3.5" />
+                    {unreadCount > 0 && (
+                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500" />
+                    )}
+                  </button>
+                )}
+                <button
+                  onClick={() => setShowAuth(true)}
+                  className="text-xs font-mono px-3 py-1.5 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-medium transition cursor-pointer"
+                >
+                  sign in
+                </button>
+              </>
             )}
           </div>
         </header>
@@ -609,10 +662,11 @@ export default function KytShell({
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
-                {visibleThoughts.map((t) => (
+              <MasonryColumns
+                items={visibleThoughts}
+                estimateHeight={estimateThoughtHeight}
+                renderItem={(t) => (
                   <ThoughtCard
-                    key={t.id}
                     thought={t}
                     tag={thoughtTags.get(t.id) ?? null}
                     onRequireAuth={requireAuth}
@@ -624,8 +678,8 @@ export default function KytShell({
                       setThoughts((prev) => prev.filter((item) => item.id !== id))
                     }
                   />
-                ))}
-              </div>
+                )}
+              />
             )
           ) : (
             <VaultView
@@ -696,7 +750,7 @@ export default function KytShell({
         defaultFrequency={composerFrequency}
         defaultSurface={settings.default_surface}
         defaultFont={settings.default_font}
-        unlockStatus={unlockStatus}
+        unlockStatus={currentUnlocks}
         soundOn={settings.sound_on}
         remainingInCycle={remainingInCycle}
         onClose={() => setShowComposer(false)}
@@ -736,13 +790,21 @@ export default function KytShell({
         onClose={() => setShowActivity(false)}
         onMarkedRead={handleMarkedRead}
         onSelectThought={handleSelectNotificationThought}
+        onSelectSkin={
+          isSignedIn
+            ? () => {
+                setShowActivity(false)
+                setShowSettings(true)
+              }
+            : undefined
+        }
       />
 
       <SettingsDrawer
         open={showSettings}
         userEmail={userEmail}
         settings={settings}
-        unlockStatus={unlockStatus}
+        unlockStatus={currentUnlocks}
         onClose={() => setShowSettings(false)}
         onSettingsChange={setSettings}
         onSignOut={handleSignOut}

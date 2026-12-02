@@ -1,6 +1,7 @@
 import type { FrequencyId } from './frequencies'
 import type { FontId, SurfaceId } from './surfaces'
-import type { PublicThought } from './types'
+import type { ActivityItem, PublicThought } from './types'
+import { RARE_SKINS, formatSkinUnlockNotification } from './unlocks'
 
 const SURFACES: SurfaceId[] = [
   'obsidian',
@@ -210,4 +211,74 @@ export function getDevMockThoughts(): PublicThought[] {
   })
 
   return [...showcase, ...fillers]
+}
+
+export function getDevMockNotifications(): ActivityItem[] {
+  if (
+    process.env.NODE_ENV !== 'development' ||
+    process.env.VERCEL ||
+    process.env.VERCEL_ENV
+  ) {
+    return []
+  }
+
+  const now = Date.now()
+  const isoMinsAgo = (mins: number) => new Date(now - mins * 60_000).toISOString()
+
+  const skinMap = new Map(RARE_SKINS.map((s) => [s.id, s]))
+  const makeSkinNotif = (
+    skinId: (typeof RARE_SKINS)[number]['id'],
+    idx: number,
+    minsAgo: number,
+    isRead: boolean
+  ): ActivityItem => {
+    const skin = skinMap.get(skinId)!
+    const { title, body } = formatSkinUnlockNotification(skin)
+    return {
+      id: `dev-mock-notif-skin-${idx}`,
+      type: 'milestone',
+      thought_id: null,
+      title,
+      body,
+      is_read: isRead,
+      created_at: isoMinsAgo(minsAgo),
+    }
+  }
+
+  return [
+    makeSkinNotif('gilded', 1, 2, false),
+    {
+      id: 'dev-mock-notif-reply',
+      type: 'reply',
+      thought_id: 'dev-mock-11',
+      title: '#01 replied to your thought',
+      body: 'honestly needed to read this tonight, thank you for keying it before midnight.',
+      is_read: false,
+      created_at: isoMinsAgo(9),
+    },
+    {
+      id: 'dev-mock-notif-echo',
+      type: 'milestone',
+      thought_id: 'dev-mock-01',
+      title: 'Your thought reached 25 echoes',
+      body: 'Almost sent "never mind, forget I asked" and realized I was apologizing for caring.',
+      is_read: false,
+      created_at: isoMinsAgo(28),
+    },
+    {
+      id: 'dev-mock-notif-survivor',
+      type: 'survivor',
+      thought_id: null,
+      title: 'Cycle #004 Survivor',
+      body: 'Your thought survived the 00:00 UTC wipe with 54 echoes and is immortalized forever.',
+      is_read: true,
+      created_at: isoMinsAgo(95),
+    },
+    makeSkinNotif('newsprint', 2, 180, true),
+    makeSkinNotif('ember', 3, 260, true),
+    makeSkinNotif('blueprint', 4, 340, true),
+    makeSkinNotif('static', 5, 480, true),
+    makeSkinNotif('kraft', 6, 720, true),
+    makeSkinNotif('monolith', 7, 1440, true),
+  ]
 }

@@ -1,7 +1,12 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import type { RareSurfaceId } from './surfaces'
+import type { ActivityItem } from './types'
 import {
+  BLUEPRINT_REPLY_TARGET,
   FOUNDING_COHORT_MAX_CYCLE,
+  RARE_SKINS,
   computeUnlockedSurfaces,
+  formatSkinUnlockNotification,
   type UnlockProgress,
   type UnlockStatus,
 } from './unlocks'
@@ -12,6 +17,9 @@ type JoinedCycle = {
   cycle_number: number | null
   ends_at: string | null
 }
+
+const REPLY_QUERY_CHUNK_SIZE = 25
+const FLAG_QUERY_CHUNK_SIZE = 50
 
 export async function getUserUnlockStatus(userId: string): Promise<UnlockStatus> {
   const admin = createAdminClient()
@@ -27,6 +35,7 @@ export async function getUserUnlockStatus(userId: string): Promise<UnlockStatus>
 
   const rows = userThoughts ?? []
   const distinctCycleIds = new Set<number>()
+  const replyCandidates: { id: string; replyCount: number }[] = []
 
   let isFoundingCohort = false
   let totalEchoes = 0
@@ -41,8 +50,8 @@ export async function getUserUnlockStatus(userId: string): Promise<UnlockStatus>
     const echoes = typeof row.echo_count === 'number' ? row.echo_count : 0
     const replies = typeof row.reply_count === 'number' ? row.reply_count : 0
     totalEchoes += echoes
-    if (replies > maxReplies) {
-      maxReplies = replies
+    if (replies > 0 && typeof row.id === 'string') {
+      replyCandidates.push({ id: row.id, replyCount: replies })
     }
 
     const rawCycles = row.cycles as JoinedCycle | JoinedCycle[] | null
@@ -70,6 +79,75 @@ export async function getUserUnlockStatus(userId: string): Promise<UnlockStatus>
           ) {
             hasFinalHourPost = true
           }
+        }
+      }
+    }
+  }
+
+  // Compute Blueprint progress strictly from non-OP, non-hidden, non-shadowbanned replies
+  // so users cannot farm the milestone by replying to their own thoughts.
+  if (replyCandidates.length > 0) {
+    replyCandidates.sort((a, b) => b.replyCount - a.replyCount)
+
+    for (let i = 0; i < replyCandidates.length; i += REPLY_QUERY_CHUNK_SIZE) {
+      if (maxReplies >= BLUEPRINT_REPLY_TARGET) break
+      const chunk = replyCandidates.slice(i, i + REPLY_QUERY_CHUNK_SIZE)
+      if (chunk[0].replyCount <= maxReplies) break
+
+      const { data: externalReplies, error: repliesError } = await admin
+        .from('replies')
+        .select('thought_id, author_id')
+        .in(
+          'thought_id',
+          chunk.map((c) => c.id)
+        )
+        .eq('is_hidden', false)
+        .neq('author_id', userId)
+        .limit(1000)
+
+      if (repliesError) {
+        console.error('[kyt] Unlock replies query error:', repliesError)
+        break
+      }
+
+      if (!externalReplies || externalReplies.length === 0) continue
+
+      const replierIds = Array.from(
+        new Set(
+          externalReplies
+            .map((r) => r.author_id)
+            .filter((id): id is string => typeof id === 'string' && id.length > 0)
+        )
+      )
+
+      const shadowbannedRepliers = new Set<string>()
+      for (let j = 0; j < replierIds.length; j += FLAG_QUERY_CHUNK_SIZE) {
+        const { data: flagged } = await admin
+          .from('user_flags')
+          .select('user_id')
+          .in('user_id', replierIds.slice(j, j + FLAG_QUERY_CHUNK_SIZE))
+          .eq('is_shadowbanned', true)
+
+        for (const f of flagged ?? []) {
+          if (typeof f.user_id === 'string') {
+            shadowbannedRepliers.add(f.user_id)
+          }
+        }
+      }
+
+      const countsByThought = new Map<string, number>()
+      for (const r of externalReplies) {
+        if (
+          typeof r.thought_id !== 'string' ||
+          typeof r.author_id !== 'string' ||
+          shadowbannedRepliers.has(r.author_id)
+        ) {
+          continue
+        }
+        const next = (countsByThought.get(r.thought_id) ?? 0) + 1
+        countsByThought.set(r.thought_id, next)
+        if (next > maxReplies) {
+          maxReplies = next
         }
       }
     }
@@ -115,4 +193,71 @@ export async function getUserUnlockStatus(userId: string): Promise<UnlockStatus>
     ...progress,
     unlockedSurfaces: computeUnlockedSurfaces(progress),
   }
+}
+
+/**
+ * Ensures each unlocked rare skin has exactly one Activity notification row
+ * for the user. Uses type='milestone' for full compatibility with existing
+ * notifications table constraints, and returns any newly created notifications.
+ */
+export async function syncSkinUnlockNotifications(
+  userId: string,
+  unlockedSurfaces: readonly RareSurfaceId[]
+): Promise<ActivityItem[]> {
+  if (unlockedSurfaces.length === 0) return []
+
+  const unlockedSet = new Set<RareSurfaceId>(unlockedSurfaces)
+  const unlockedDefs = RARE_SKINS.filter((skin) => unlockedSet.has(skin.id))
+  if (unlockedDefs.length === 0) return []
+
+  const candidates = unlockedDefs.map((skin) => ({
+    skin,
+    ...formatSkinUnlockNotification(skin),
+  }))
+
+  const admin = createAdminClient()
+
+  const { data: existing, error: fetchError } = await admin
+    .from('notifications')
+    .select('title')
+    .eq('user_id', userId)
+    .eq('type', 'milestone')
+    .in(
+      'title',
+      candidates.map((c) => c.title)
+    )
+
+  if (fetchError) {
+    console.error('[kyt] Skin notification lookup error:', fetchError)
+    return []
+  }
+
+  const existingTitles = new Set(
+    (existing ?? [])
+      .map((row) => row.title)
+      .filter((t): t is string => typeof t === 'string')
+  )
+
+  const missing = candidates.filter((c) => !existingTitles.has(c.title))
+  if (missing.length === 0) return []
+
+  const { data: inserted, error: insertError } = await admin
+    .from('notifications')
+    .insert(
+      missing.map((c) => ({
+        user_id: userId,
+        type: 'milestone',
+        thought_id: null,
+        title: c.title,
+        body: c.body,
+      }))
+    )
+    .select('id, type, thought_id, title, body, is_read, created_at')
+
+  if (insertError) {
+    console.error('[kyt] Skin notification insert error:', insertError)
+    return []
+  }
+
+  return (inserted ?? []) as ActivityItem[]
 }

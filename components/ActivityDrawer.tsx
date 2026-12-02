@@ -2,7 +2,8 @@
 
 import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bell, Heart, MessageCircle, Trophy, X } from 'lucide-react'
+import { Bell, Heart, MessageCircle, Sparkles, Trophy, X } from 'lucide-react'
+import { findSkinForNotificationTitle } from '@/lib/unlocks'
 import type { ActivityItem } from '@/lib/types'
 
 function timeAgo(iso: string) {
@@ -19,23 +20,28 @@ export default function ActivityDrawer({
   onClose,
   onMarkedRead,
   onSelectThought,
+  onSelectSkin,
 }: {
   open: boolean
   items: ActivityItem[]
   onClose: () => void
   onMarkedRead: () => void
   onSelectThought: (thoughtId: string) => void
+  onSelectSkin?: () => void
 }) {
   const hasUnread = items.some((item) => !item.is_read)
+  const isDevMock =
+    process.env.NODE_ENV === 'development' &&
+    items.some((item) => item.id.startsWith('dev-mock-'))
 
   useEffect(() => {
-    if (!open || !hasUnread) return
+    if (!open || !hasUnread || isDevMock) return
     fetch('/api/notifications', { method: 'PATCH' })
       .then((res) => {
         if (res.ok) onMarkedRead()
       })
       .catch(() => {})
-  }, [open, hasUnread, onMarkedRead])
+  }, [open, hasUnread, isDevMock, onMarkedRead])
 
   useEffect(() => {
     if (!open) return
@@ -88,33 +94,46 @@ export default function ActivityDrawer({
                     All quiet
                   </p>
                   <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                    Replies, echo milestones, and Cycle Survivor wins on your thoughts appear here.
+                    Replies, echo milestones, rare skin unlocks, and Cycle Survivor wins appear here.
                   </p>
                 </div>
               ) : (
                 items.map((item) => {
-                  const Icon =
-                    item.type === 'survivor'
+                  const unlockedSkin =
+                    item.type === 'milestone'
+                      ? findSkinForNotificationTitle(item.title)
+                      : null
+                  const Icon = unlockedSkin
+                    ? Sparkles
+                    : item.type === 'survivor'
                       ? Trophy
                       : item.type === 'milestone'
                         ? Heart
                         : MessageCircle
-                  const iconColor =
-                    item.type === 'survivor'
+                  const iconColor = unlockedSkin
+                    ? 'text-violet-600 dark:text-violet-400'
+                    : item.type === 'survivor'
                       ? 'text-amber-600 dark:text-amber-400'
                       : item.type === 'milestone'
                         ? 'text-rose-600 dark:text-rose-400'
                         : 'text-zinc-600 dark:text-zinc-300'
+                  const isClickable = Boolean(
+                    item.thought_id || (unlockedSkin && onSelectSkin)
+                  )
 
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => {
-                        if (item.thought_id) onSelectThought(item.thought_id)
+                        if (item.thought_id) {
+                          onSelectThought(item.thought_id)
+                        } else if (unlockedSkin && onSelectSkin) {
+                          onSelectSkin()
+                        }
                       }}
-                      className={`w-full text-left rounded-2xl border p-3.5 space-y-1.5 transition ${
-                        item.thought_id
+                      className={`w-full text-left rounded-2xl border p-3.5 transition ${
+                        isClickable
                           ? 'cursor-pointer hover:border-stone-400 dark:hover:border-zinc-700'
                           : 'cursor-default'
                       } ${
@@ -123,18 +142,34 @@ export default function ActivityDrawer({
                           : 'bg-[#F4F2EC] border-stone-200 dark:bg-[#141418] dark:border-zinc-800/70'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
-                        <span className="flex items-center gap-1.5 text-zinc-900 dark:text-zinc-100 font-medium">
-                          <Icon className={`w-3.5 h-3.5 shrink-0 ${iconColor}`} />
-                          {item.title}
-                        </span>
-                        <span className="text-zinc-500 shrink-0">
-                          {timeAgo(item.created_at)}
-                        </span>
+                      <div className="flex items-start gap-3">
+                        {unlockedSkin && (
+                          <span
+                            className={`mt-0.5 w-8 h-8 rounded-lg border shrink-0 ${unlockedSkin.swatch}`}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+                            <span className="flex items-center gap-1.5 text-zinc-900 dark:text-zinc-100 font-medium min-w-0">
+                              <Icon className={`w-3.5 h-3.5 shrink-0 ${iconColor}`} />
+                              <span className="truncate">{item.title}</span>
+                              {!item.is_read && (
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"
+                                  aria-label="Unread"
+                                />
+                              )}
+                            </span>
+                            <span className="text-zinc-500 shrink-0">
+                              {timeAgo(item.created_at)}
+                            </span>
+                          </div>
+                          <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-2">
+                            {item.body}
+                          </p>
+                        </div>
                       </div>
-                      <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-2">
-                        {item.body}
-                      </p>
                     </button>
                   )
                 })

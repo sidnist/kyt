@@ -78,7 +78,7 @@ export const RARE_SKINS: RareSkinDefinition[] = [
     id: 'blueprint',
     label: 'Blueprint',
     milestone: 'Conversation Starter',
-    description: '10+ replies on a single thought',
+    description: '10+ replies from others on a single thought',
     swatch: SURFACE_STYLES.blueprint.swatch,
     isUnlocked: (p) => p.maxReplies >= BLUEPRINT_REPLY_TARGET,
     formatProgress: (p) =>
@@ -138,4 +138,24 @@ export function getAvailableSurfaces(
   )
 
   return [...COMPOSER_SURFACES, ...unlockedRare]
+}
+
+export function formatSkinUnlockNotification(skin: RareSkinDefinition): {
+  title: string
+  body: string
+} {
+  return {
+    title: `Unlocked ${skin.label} skin`,
+    body: `${skin.milestone} — ${skin.description}. Equip it anytime in the composer or settings.`,
+  }
+}
+
+const SKIN_BY_NOTIFICATION_TITLE = new Map<string, RareSkinDefinition>(
+  RARE_SKINS.map((skin) => [formatSkinUnlockNotification(skin).title, skin])
+)
+
+export function findSkinForNotificationTitle(
+  title: string
+): RareSkinDefinition | null {
+  return SKIN_BY_NOTIFICATION_TITLE.get(title) ?? null
 }

@@ -4,7 +4,10 @@ import KytShell from '@/components/KytShell'
 import { MAX_THOUGHTS_PER_CYCLE, type FrequencyId } from '@/lib/frequencies'
 import type { FontId, SurfaceId } from '@/lib/surfaces'
 import { EMPTY_UNLOCK_STATUS } from '@/lib/unlocks'
-import { getUserUnlockStatus } from '@/lib/unlocks-server'
+import {
+  getUserUnlockStatus,
+  syncSkinUnlockNotifications,
+} from '@/lib/unlocks-server'
 import { isAdminUser } from '@/lib/admin'
 import type {
   ActivityItem,
@@ -137,6 +140,18 @@ export default async function HomePage({
   const isAdmin = isAdminUser(user)
 
   let initialThoughts = (thoughts ?? []) as PublicThought[]
+  let initialActivity = (notificationsResult.data ?? []) as ActivityItem[]
+
+  if (user && unlockStatus.unlockedSurfaces.length > 0) {
+    const newSkinNotifs = await syncSkinUnlockNotifications(
+      user.id,
+      unlockStatus.unlockedSurfaces
+    )
+    if (newSkinNotifs.length > 0) {
+      initialActivity = [...newSkinNotifs, ...initialActivity].slice(0, 30)
+    }
+  }
+
   if (
     process.env.NODE_ENV === 'development' &&
     !process.env.VERCEL &&
@@ -144,8 +159,11 @@ export default async function HomePage({
   ) {
     const resolvedParams = await searchParams
     if (resolvedParams.mock_tags === '1') {
-      const { getDevMockThoughts } = await import('@/lib/dev-mock-thoughts')
+      const { getDevMockNotifications, getDevMockThoughts } = await import(
+        '@/lib/dev-mock-thoughts'
+      )
       initialThoughts = getDevMockThoughts()
+      initialActivity = getDevMockNotifications()
     }
   }
 
@@ -157,7 +175,7 @@ export default async function HomePage({
       initialSurvivors={(survivors ?? []) as Survivor[]}
       initialRemainingInCycle={initialRemainingInCycle}
       initialSettings={initialSettings}
-      initialActivity={(notificationsResult.data ?? []) as ActivityItem[]}
+      initialActivity={initialActivity}
       unlockStatus={unlockStatus}
       userEmail={user?.email ?? null}
       isSignedIn={Boolean(user)}

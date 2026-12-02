@@ -10,7 +10,10 @@ import {
 import { verifySameOriginRequest } from '@/lib/security'
 import { COMPOSER_SURFACES, FONTS, type SurfaceId } from '@/lib/surfaces'
 import { isRareSurfaceId } from '@/lib/unlocks'
-import { getUserUnlockStatus } from '@/lib/unlocks-server'
+import {
+  getUserUnlockStatus,
+  syncSkinUnlockNotifications,
+} from '@/lib/unlocks-server'
 import {
   FREQUENCIES,
   MAX_THOUGHTS_PER_CYCLE,
@@ -207,6 +210,12 @@ export async function POST(request: Request) {
     )
   }
 
+  const nextUnlockStatus = await getUserUnlockStatus(user.id)
+  const newNotifications = await syncSkinUnlockNotifications(
+    user.id,
+    nextUnlockStatus.unlockedSurfaces
+  )
+
   return NextResponse.json(
     {
       thought: {
@@ -215,6 +224,8 @@ export async function POST(request: Request) {
         has_echoed: false,
       },
       remainingInCycle,
+      unlockStatus: nextUnlockStatus,
+      newNotifications,
     },
     { status: 201 }
   )

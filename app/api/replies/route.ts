@@ -8,6 +8,11 @@ import {
   sanitizeUserText,
 } from '@/lib/moderation'
 import { isValidUuid, verifySameOriginRequest } from '@/lib/security'
+import { BLUEPRINT_REPLY_TARGET } from '@/lib/unlocks'
+import {
+  getUserUnlockStatus,
+  syncSkinUnlockNotifications,
+} from '@/lib/unlocks-server'
 
 const REPLY_COOLDOWN_SECONDS = 5
 const MAX_REPLIES_PER_HOUR = 30
@@ -199,6 +204,18 @@ export async function POST(request: Request) {
       title: `${created.reply.alias} replied to your thought`,
       body: content.slice(0, 120),
     })
+
+    if ((created.reply_count ?? 0) >= BLUEPRINT_REPLY_TARGET) {
+      try {
+        const authorUnlocks = await getUserUnlockStatus(created.thought_author_id)
+        await syncSkinUnlockNotifications(
+          created.thought_author_id,
+          authorUnlocks.unlockedSurfaces
+        )
+      } catch (err) {
+        console.error('[kyt] Blueprint unlock notification error:', err)
+      }
+    }
   }
 
   return NextResponse.json(

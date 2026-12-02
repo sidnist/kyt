@@ -31,7 +31,7 @@ import {
   MAX_THOUGHTS_PER_CYCLE,
   type FrequencyId,
 } from '@/lib/frequencies'
-import type { PublicThought } from '@/lib/types'
+import type { ActivityItem, PublicThought } from '@/lib/types'
 
 export default function ComposerDrawer({
   open,
@@ -55,7 +55,12 @@ export default function ComposerDrawer({
   remainingInCycle: number | null
   onClose: () => void
   onToggleSound: () => void
-  onCreated: (thought: PublicThought, remaining?: number) => void
+  onCreated: (
+    thought: PublicThought,
+    remaining?: number,
+    nextUnlocks?: UnlockStatus,
+    newNotifications?: ActivityItem[]
+  ) => void
   onRemainingChange: (remaining: number) => void
 }) {
   const surfaces = useMemo(
@@ -190,7 +195,12 @@ export default function ComposerDrawer({
         return
       }
 
-      onCreated(data.thought, data.remainingInCycle)
+      onCreated(
+        data.thought,
+        data.remainingInCycle,
+        data.unlockStatus,
+        data.newNotifications
+      )
       setContent('')
       onClose()
     } catch {

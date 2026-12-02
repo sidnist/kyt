@@ -5,6 +5,11 @@ import { Heart, Lock, MessageCircle, Trash2, Trophy } from 'lucide-react'
 import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/surfaces'
 import { FREQUENCY_MAP, type FrequencyId } from '@/lib/frequencies'
 import type { Survivor, VaultThought } from '@/lib/types'
+import MasonryColumns, { estimateThoughtHeight } from './MasonryColumns'
+
+function estimateVaultCardHeight(thought: VaultThought) {
+  return estimateThoughtHeight({ content: thought.content, font: thought.font })
+}
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', {
@@ -135,8 +140,10 @@ export default function VaultView({
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
-                {vaultThoughts.map((t) => {
+              <MasonryColumns
+                items={vaultThoughts}
+                estimateHeight={estimateVaultCardHeight}
+                renderItem={(t) => {
                   const styles =
                     SURFACE_STYLES[t.surface as SurfaceId] ?? SURFACE_STYLES.obsidian
                   const fontClass = FONT_CLASS[t.font as FontId] ?? FONT_CLASS.clean
@@ -145,7 +152,6 @@ export default function VaultView({
 
                   return (
                     <article
-                      key={t.id}
                       className={`rounded-2xl border p-4 space-y-3 shadow-sm dark:shadow-none ${styles.card}`}
                     >
                       <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-wider">
@@ -218,8 +224,8 @@ export default function VaultView({
                       </div>
                     </article>
                   )
-                })}
-              </div>
+                }}
+              />
             )}
           </>
         )
@@ -235,8 +241,10 @@ export default function VaultView({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
-          {survivors.map((s) => {
+        <MasonryColumns
+          items={survivors}
+          estimateHeight={estimateThoughtHeight}
+          renderItem={(s) => {
             const styles =
               SURFACE_STYLES[s.surface as SurfaceId] ?? SURFACE_STYLES.obsidian
             const fontClass = FONT_CLASS[s.font as FontId] ?? FONT_CLASS.clean
@@ -245,7 +253,6 @@ export default function VaultView({
 
             return (
               <article
-                key={s.id}
                 className={`rounded-2xl border p-4 space-y-3 shadow-sm dark:shadow-none ring-1 ring-amber-400/30 ${styles.card}`}
               >
                 <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-wider">
@@ -282,8 +289,8 @@ export default function VaultView({
                 </div>
               </article>
             )
-          })}
-        </div>
+          }}
+        />
       )}
     </div>
   )
