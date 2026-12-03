@@ -42,18 +42,22 @@ function timeAgo(iso: string) {
 export default function ThoughtCard({
   thought,
   tag,
+  isReported,
   onRequireAuth,
   onOpenReplies,
   onShare,
+  onReport,
   onEchoChange,
   onDelete,
   onBlocked,
 }: {
   thought: PublicThought
   tag?: ThoughtTagId | null
+  isReported?: boolean
   onRequireAuth: (action: () => void) => void
   onOpenReplies: (thought: PublicThought) => void
   onShare: (thought: PublicThought) => void
+  onReport: (thought: PublicThought) => void
   onEchoChange: (thoughtId: string, echoed: boolean, echoCount: number) => void
   onDelete: (thoughtId: string) => void
   onBlocked: (thoughtId: string) => void
@@ -62,7 +66,6 @@ export default function ThoughtCard({
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [reported, setReported] = useState(false)
 
   const surfaceId: SurfaceId = SURFACE_STYLES[thought.surface as SurfaceId]
     ? (thought.surface as SurfaceId)
@@ -129,14 +132,9 @@ export default function ThoughtCard({
   }
 
   function handleReport() {
-    onRequireAuth(async () => {
-      setMenuOpen(false)
-      const supabase = createClient()
-      await supabase.rpc('report_content', {
-        p_thought_id: thought.id,
-        p_reason: 'inappropriate',
-      })
-      setReported(true)
+    setMenuOpen(false)
+    onRequireAuth(() => {
+      onReport(thought)
     })
   }
 
@@ -179,7 +177,7 @@ export default function ThoughtCard({
             yours · in vault
           </span>
         )}
-        {reported && <span className="text-rose-500 uppercase">reported</span>}
+        {isReported && <span className="text-rose-500 uppercase">reported</span>}
       </div>
 
       <p className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${fontClass}`}>

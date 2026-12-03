@@ -150,15 +150,23 @@ export async function POST(request: Request) {
   }
 
   if (action === 'resolve_report') {
-    const reportId = typeof body?.reportId === 'string' ? body.reportId.trim() : ''
-    if (!isValidUuid(reportId)) {
+    const singleId = typeof body?.reportId === 'string' ? body.reportId.trim() : ''
+    const multiIds: string[] = Array.isArray(body?.reportIds)
+      ? body.reportIds
+          .filter((id: unknown): id is string => typeof id === 'string')
+          .map((id: string) => id.trim())
+          .filter((id: string) => isValidUuid(id))
+      : []
+
+    const targetIds = multiIds.length > 0 ? multiIds : isValidUuid(singleId) ? [singleId] : []
+    if (targetIds.length === 0) {
       return NextResponse.json({ error: 'Invalid reportId' }, { status: 400 })
     }
 
     await admin
       .from('reports')
       .update({ resolved_at: nowIso })
-      .eq('id', reportId)
+      .in('id', targetIds)
 
     return NextResponse.json({ ok: true })
   }

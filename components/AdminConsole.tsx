@@ -1,12 +1,18 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowUp,
   Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Eye,
+  EyeOff,
   Flag,
   Ghost,
   ListPlus,
@@ -14,7 +20,24 @@ import {
   RefreshCw,
   Shield,
   Trash2,
+  X,
 } from 'lucide-react'
+import { isUrgentReportReason } from '@/lib/reports'
+
+export type AdminUserIdentity = {
+  id: string | null
+  email: string | null
+  full_name: string | null
+}
+
+export type AdminReportEntry = {
+  id: string
+  reason: string | null
+  created_at: string
+  reporter_id: string | null
+  reporter_email: string | null
+  reporter_name: string | null
+}
 
 export type AdminModLog = {
   id: string
@@ -27,15 +50,17 @@ export type AdminModLog = {
   triggered_category: string
   max_score: number
   created_at: string
+  author: AdminUserIdentity
+  reports: AdminReportEntry[]
 }
 
-export type AdminReport = {
-  id: string
+export type AdminReportedItem = {
+  key: string
   thought_id: string | null
-  reason: string
-  created_at: string
   thought_content: string | null
-  thought_author_id: string | null
+  latest_reported_at: string
+  author: AdminUserIdentity
+  reports: AdminReportEntry[]
 }
 
 export type AdminLiveThought = {
@@ -48,6 +73,8 @@ export type AdminLiveThought = {
   is_hidden: boolean
   created_at: string
   is_shadowbanned: boolean
+  author: AdminUserIdentity
+  reports: AdminReportEntry[]
 }
 
 export type AdminPrompt = {
@@ -61,6 +88,13 @@ export type AdminFlaggedUser = {
   user_id: string
   reason: string | null
   updated_at: string
+  user: AdminUserIdentity
+}
+
+type UserFilterState = {
+  id: string
+  label: string
+  isEmail: boolean
 }
 
 function shortId(id: string) {
@@ -76,12 +110,254 @@ function formatTime(iso: string) {
   })
 }
 
+function timeAgo(iso: string) {
+  const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000))
+  if (diffSec < 60) return 'just now'
+  const mins = Math.floor(diffSec / 60)
+  if (mins < 60) return `${mins}m ago`
+  const hrs = Math.floor(mins / 60)
+  if (hrs < 24) return `${hrs}h ago`
+  const days = Math.floor(hrs / 24)
+  return `${days}d ago`
+}
+
+function matchesUserFilter(
+  filterUserId: string,
+  authorId: string | null,
+  reports: AdminReportEntry[]
+) {
+  if (authorId === filterUserId) return true
+  return reports.some((r) => r.reporter_id === filterUserId)
+}
+
+function PostedByRow({
+  author,
+  hideEmails,
+  copiedId,
+  onCopyId,
+  onFilterUser,
+}: {
+  author: AdminUserIdentity
+  hideEmails: boolean
+  copiedId: string | null
+  onCopyId: (id: string) => void
+  onFilterUser: (filter: UserFilterState) => void
+}) {
+  const hasEmail = Boolean(author.email)
+  const displayLabel = author.email ?? 'Deleted user'
+  const tooltip = author.full_name
+    ? `${author.full_name}${author.email ? ` (${author.email})` : ''} - Click to filter`
+    : author.id
+      ? 'Click to filter by this user'
+      : 'Account no longer exists'
+
+  return (
+    <div className="min-w-0 flex items-center justify-between gap-2 rounded-lg bg-stone-100/80 dark:bg-zinc-900/70 border border-stone-200/80 dark:border-zinc-800/80 px-2.5 py-1.5 font-mono text-[11px]">
+      <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+        <span className="text-[10px] uppercase tracking-wider text-zinc-500 shrink-0">
+          Posted by:
+        </span>
+        {author.id ? (
+          <button
+            type="button"
+            title={tooltip}
+            onClick={() =>
+              onFilterUser({
+                id: author.id!,
+                label: author.email ?? shortId(author.id!),
+                isEmail: hasEmail,
+              })
+            }
+            className="min-w-0 truncate text-left text-zinc-900 dark:text-zinc-100 hover:underline cursor-pointer"
+          >
+            <span className={hasEmail && hideEmails ? 'blur-xs select-none' : ''}>
+              {displayLabel}
+            </span>
+          </button>
+        ) : (
+          <span className="text-zinc-500">{displayLabel}</span>
+        )}
+        {author.full_name && (
+          <span
+            className={`text-[10px] text-zinc-500 truncate max-w-[140px] ${
+              hideEmails ? 'blur-xs select-none' : ''
+            }`}
+            title={author.full_name}
+          >
+            ({author.full_name})
+          </span>
+        )}
+      </div>
+
+      {author.id && (
+        <div className="flex items-center gap-1 shrink-0 text-[10px] text-zinc-500">
+          <span>{shortId(author.id)}</span>
+          <button
+            type="button"
+            onClick={() => onCopyId(author.id!)}
+            title="Copy full user UUID"
+            aria-label="Copy author UUID"
+            className="p-0.5 rounded hover:bg-stone-200 dark:hover:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 transition cursor-pointer"
+          >
+            {copiedId === author.id ? (
+              <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <Copy className="w-3 h-3" />
+            )}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ReportsPanel({
+  reports,
+  hideEmails,
+  copiedId,
+  busyKey,
+  onCopyId,
+  onFilterUser,
+  onDismissSingle,
+}: {
+  reports: AdminReportEntry[]
+  hideEmails: boolean
+  copiedId: string | null
+  busyKey: string | null
+  onCopyId: (id: string) => void
+  onFilterUser: (filter: UserFilterState) => void
+  onDismissSingle?: (reportId: string) => void
+}) {
+  if (reports.length === 0) return null
+
+  return (
+    <div className="min-w-0 rounded-xl bg-amber-50/80 dark:bg-amber-950/20 border border-amber-300/80 dark:border-amber-500/30 p-3 space-y-2">
+      <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider font-semibold text-amber-900 dark:text-amber-300">
+        <Flag className="w-3 h-3 text-amber-700 dark:text-amber-400 shrink-0" />
+        <span>Reports ({reports.length})</span>
+      </div>
+
+      <div className="space-y-2">
+        {reports.map((r) => {
+          const hasEmail = Boolean(r.reporter_email)
+          const reporterLabel = r.reporter_email
+            ? r.reporter_email
+            : r.reporter_id
+              ? 'Deleted user'
+              : 'Anonymous'
+          const tooltip = r.reporter_name
+            ? `${r.reporter_name}${r.reporter_email ? ` (${r.reporter_email})` : ''} - Click to filter`
+            : r.reporter_id
+              ? 'Click to filter by this reporter'
+              : 'No reporter account attached'
+
+          return (
+            <div
+              key={r.id}
+              className="min-w-0 rounded-lg bg-white/80 dark:bg-zinc-950/60 border border-amber-200/80 dark:border-amber-500/20 px-2.5 py-2 space-y-1.5 font-mono text-[11px]"
+            >
+              <div className="min-w-0 flex items-center justify-between gap-2">
+                <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] text-amber-800/80 dark:text-amber-300/80 shrink-0">
+                    Reported by:
+                  </span>
+                  {r.reporter_id ? (
+                    <button
+                      type="button"
+                      title={tooltip}
+                      onClick={() =>
+                        onFilterUser({
+                          id: r.reporter_id!,
+                          label: r.reporter_email ?? shortId(r.reporter_id!),
+                          isEmail: hasEmail,
+                        })
+                      }
+                      className="min-w-0 truncate text-left text-zinc-900 dark:text-zinc-100 hover:underline cursor-pointer"
+                    >
+                      <span className={hasEmail && hideEmails ? 'blur-xs select-none' : ''}>
+                        {reporterLabel}
+                      </span>
+                    </button>
+                  ) : (
+                    <span className="text-zinc-500">{reporterLabel}</span>
+                  )}
+                  {r.reporter_name && (
+                    <span
+                      className={`text-[10px] text-zinc-500 truncate max-w-[120px] ${
+                        hideEmails ? 'blur-xs select-none' : ''
+                      }`}
+                      title={r.reporter_name}
+                    >
+                      ({r.reporter_name})
+                    </span>
+                  )}
+                </div>
+
+                {r.reporter_id && (
+                  <div className="flex items-center gap-1 shrink-0 text-[10px] text-zinc-500">
+                    <span>{shortId(r.reporter_id)}</span>
+                    <button
+                      type="button"
+                      onClick={() => onCopyId(r.reporter_id!)}
+                      title="Copy full reporter UUID"
+                      aria-label="Copy reporter UUID"
+                      className="p-0.5 rounded hover:bg-amber-100 dark:hover:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 transition cursor-pointer"
+                    >
+                      {copiedId === r.reporter_id ? (
+                        <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-start justify-between gap-2 text-[10px]">
+                <span
+                  className={`px-2 py-0.5 rounded-full border break-words [overflow-wrap:anywhere] ${
+                    isUrgentReportReason(r.reason)
+                      ? 'bg-rose-500/12 text-rose-800 border-rose-500/35 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40 font-semibold'
+                      : 'bg-amber-500/12 text-amber-900 border-amber-600/30 dark:bg-zinc-800/90 dark:text-amber-200 dark:border-amber-500/25'
+                  }`}
+                >
+                  {r.reason ?? 'inappropriate'}
+                </span>
+
+                <div className="flex items-center gap-2 shrink-0 pt-0.5">
+                  <span
+                    className="text-zinc-500"
+                    title={formatTime(r.created_at)}
+                    suppressHydrationWarning
+                  >
+                    {timeAgo(r.created_at)}
+                  </span>
+                  {onDismissSingle && reports.length > 1 && (
+                    <button
+                      type="button"
+                      disabled={busyKey !== null}
+                      onClick={() => onDismissSingle(r.id)}
+                      className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 underline cursor-pointer disabled:opacity-40"
+                    >
+                      dismiss
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export default function AdminConsole({
   adminEmail,
   cycleNumber,
   activePrompt,
   initialLogs,
-  initialReports,
+  initialReportedItems,
   initialLiveThoughts,
   initialPrompts,
   initialShadowbanned,
@@ -90,7 +366,7 @@ export default function AdminConsole({
   cycleNumber: number
   activePrompt: string
   initialLogs: AdminModLog[]
-  initialReports: AdminReport[]
+  initialReportedItems: AdminReportedItem[]
   initialLiveThoughts: AdminLiveThought[]
   initialPrompts: AdminPrompt[]
   initialShadowbanned: AdminFlaggedUser[]
@@ -100,10 +376,54 @@ export default function AdminConsole({
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [bulkText, setBulkText] = useState('')
+  const [hideEmails, setHideEmails] = useState(false)
+  const [userFilter, setUserFilter] = useState<UserFilterState | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [expandedLiveReports, setExpandedLiveReports] = useState<Record<string, boolean>>({})
 
   const upcomingPrompts = initialPrompts.filter((p) => !p.used_at)
   const usedPrompts = initialPrompts.filter((p) => Boolean(p.used_at))
-  const queueCount = initialLogs.length + initialReports.length
+  const queueCount = initialLogs.length + initialReportedItems.length
+
+  const filteredReportedItems = useMemo(() => {
+    if (!userFilter) return initialReportedItems
+    return initialReportedItems.filter((item) =>
+      matchesUserFilter(userFilter.id, item.author.id, item.reports)
+    )
+  }, [initialReportedItems, userFilter])
+
+  const filteredLogs = useMemo(() => {
+    if (!userFilter) return initialLogs
+    return initialLogs.filter((log) =>
+      matchesUserFilter(userFilter.id, log.author.id, log.reports)
+    )
+  }, [initialLogs, userFilter])
+
+  const filteredLiveThoughts = useMemo(() => {
+    if (!userFilter) return initialLiveThoughts
+    return initialLiveThoughts.filter((t) =>
+      matchesUserFilter(userFilter.id, t.author.id, t.reports)
+    )
+  }, [initialLiveThoughts, userFilter])
+
+  const filteredShadowbanned = useMemo(() => {
+    if (!userFilter) return initialShadowbanned
+    return initialShadowbanned.filter((u) => u.user_id === userFilter.id)
+  }, [initialShadowbanned, userFilter])
+
+  function handleCopyId(id: string) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(id).catch(() => {})
+    }
+    setCopiedId(id)
+    setTimeout(() => {
+      setCopiedId((prev) => (prev === id ? null : prev))
+    }, 1500)
+  }
+
+  function toggleLiveReports(thoughtId: string) {
+    setExpandedLiveReports((prev) => ({ ...prev, [thoughtId]: !prev[thoughtId] }))
+  }
 
   async function runModAction(key: string, payload: Record<string, unknown>, okMessage: string) {
     setBusyKey(key)
@@ -194,48 +514,76 @@ export default function AdminConsole({
   }
 
   return (
-    <div className="flex-1 w-full max-w-6xl mx-auto flex flex-col bg-[#FAF9F6] dark:bg-[#09090B] lg:border-x lg:border-stone-200/90 dark:lg:border-zinc-900">
+    <div className="flex-1 min-w-0 w-full max-w-6xl mx-auto flex flex-col bg-[#FAF9F6] dark:bg-[#09090B] lg:border-x lg:border-stone-200/90 dark:lg:border-zinc-900">
       {/* Header */}
-      <header className="sticky top-0 z-30 bg-[#FAF9F6]/95 dark:bg-[#09090B]/95 backdrop-blur-md border-b border-stone-200/90 dark:border-zinc-900 px-4 lg:px-8 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <a
+      <header className="sticky top-0 z-30 bg-[#FAF9F6]/95 dark:bg-[#09090B]/95 backdrop-blur-md border-b border-stone-200/90 dark:border-zinc-900 px-4 lg:px-8 py-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
             href="/"
-            className="p-1.5 rounded-lg bg-white border border-stone-200 text-zinc-600 hover:text-zinc-950 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-400 dark:hover:text-white transition"
+            className="p-1.5 rounded-lg bg-white border border-stone-200 text-zinc-600 hover:text-zinc-950 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-400 dark:hover:text-white transition shrink-0"
             aria-label="Back to kyt"
           >
             <ArrowLeft className="w-4 h-4" />
-          </a>
-          <div>
+          </Link>
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5 font-mono text-sm font-semibold text-zinc-950 dark:text-white">
-              <Shield className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-              kyt admin
+              <Shield className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+              <span>kyt admin</span>
             </div>
-            <p className="font-mono text-[10px] text-zinc-500">{adminEmail}</p>
+            <p
+              className={`font-mono text-[10px] text-zinc-500 truncate ${
+                hideEmails ? 'blur-xs select-none' : ''
+              }`}
+            >
+              {adminEmail}
+            </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => router.refresh()}
-          className="px-3 py-1.5 rounded-lg bg-white border border-stone-200 text-zinc-600 hover:text-zinc-950 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-400 dark:hover:text-white font-mono text-xs flex items-center gap-1.5 transition cursor-pointer"
-          aria-label="Refresh admin data"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">refresh</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setHideEmails((prev) => !prev)}
+            className={`px-3 py-1.5 rounded-lg border font-mono text-xs flex items-center gap-1.5 transition cursor-pointer ${
+              hideEmails
+                ? 'bg-zinc-900 border-zinc-900 text-white dark:bg-zinc-100 dark:border-zinc-100 dark:text-zinc-950'
+                : 'bg-white border-stone-200 text-zinc-600 hover:text-zinc-950 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-400 dark:hover:text-white'
+            }`}
+            aria-pressed={hideEmails}
+          >
+            {hideEmails ? (
+              <Eye className="w-3.5 h-3.5" />
+            ) : (
+              <EyeOff className="w-3.5 h-3.5" />
+            )}
+            <span className="hidden sm:inline">
+              {hideEmails ? 'Show emails' : 'Hide emails'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => router.refresh()}
+            className="px-3 py-1.5 rounded-lg bg-white border border-stone-200 text-zinc-600 hover:text-zinc-950 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-400 dark:hover:text-white font-mono text-xs flex items-center gap-1.5 transition cursor-pointer"
+            aria-label="Refresh admin data"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">refresh</span>
+          </button>
+        </div>
       </header>
 
-      <main className="flex-1 px-4 lg:px-8 py-5 space-y-5 pb-12">
+      <main className="flex-1 min-w-0 px-4 lg:px-8 py-5 space-y-5 pb-12">
         {/* Top Row: Active Cycle + Tab Switcher */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <section className="flex-1 rounded-2xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 p-3.5 space-y-1">
+          <section className="flex-1 min-w-0 rounded-2xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 p-3.5 space-y-1">
             <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-zinc-500">
               <span>Active Cycle #{String(cycleNumber).padStart(3, '0')}</span>
               <span className="text-emerald-700 dark:text-emerald-400">
                 {upcomingPrompts.length} prompts queued
               </span>
             </div>
-            <p className="text-xs md:text-sm text-zinc-900 dark:text-zinc-200 leading-relaxed">
+            <p className="text-xs md:text-sm text-zinc-900 dark:text-zinc-200 leading-relaxed break-words [overflow-wrap:anywhere]">
               {activePrompt}
             </p>
           </section>
@@ -288,6 +636,33 @@ export default function AdminConsole({
           </div>
         </div>
 
+        {/* Active User Filter Pill */}
+        {userFilter && (
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 px-3.5 py-2 font-mono text-xs">
+            <div className="min-w-0 flex items-center gap-2">
+              <span className="opacity-70 shrink-0">Filtered:</span>
+              <span
+                className={`truncate font-medium ${
+                  userFilter.isEmail && hideEmails ? 'blur-xs select-none' : ''
+                }`}
+              >
+                {userFilter.label}
+              </span>
+              <span className="opacity-60 text-[10px] shrink-0">
+                ({shortId(userFilter.id)})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setUserFilter(null)}
+              className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 hover:bg-white/25 dark:bg-black/10 dark:hover:bg-black/20 text-[11px] transition cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+              Clear
+            </button>
+          </div>
+        )}
+
         {feedback && (
           <div className="rounded-xl bg-white border border-stone-300 text-zinc-800 dark:bg-zinc-900 dark:border-zinc-700 dark:text-zinc-200 px-3.5 py-2.5 font-mono text-xs">
             {feedback}
@@ -297,33 +672,70 @@ export default function AdminConsole({
         {/* TAB 1: MODERATION & REPORTS QUEUE (2-Column on Desktop) */}
         {tab === 'queue' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-            {/* Open User Reports */}
-            <section className="space-y-3">
+            {/* Open User Reports (Grouped by Thought) */}
+            <section className="min-w-0 space-y-3">
               <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
                 <Flag className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                User Reports ({initialReports.length})
+                User Reports (
+                {userFilter
+                  ? `${filteredReportedItems.length} / ${initialReportedItems.length}`
+                  : initialReportedItems.length}
+                )
               </div>
 
-              {initialReports.length === 0 ? (
+              {filteredReportedItems.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white/60 dark:bg-transparent p-6 text-center font-mono text-xs text-zinc-500">
-                  No open user reports.
+                  {userFilter
+                    ? 'No open user reports match this user.'
+                    : 'No open user reports.'}
                 </p>
               ) : (
-                initialReports.map((r) => (
+                filteredReportedItems.map((item) => (
                   <article
-                    key={r.id}
-                    className="rounded-2xl bg-white dark:bg-[#111114] border border-stone-200 dark:border-zinc-800 p-4 space-y-3"
+                    key={item.key}
+                    className="min-w-0 max-w-full rounded-2xl bg-white dark:bg-[#111114] border border-stone-200 dark:border-zinc-800 p-4 space-y-3"
                   >
-                    <div className="flex items-center justify-between font-mono text-[10px] text-zinc-500">
+                    <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-zinc-500">
                       <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-900 border border-amber-600/35 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30 uppercase">
-                        report: {r.reason}
+                        {item.reports.length === 1
+                          ? '1 report'
+                          : `${item.reports.length} reports`}
                       </span>
-                      <span>{formatTime(r.created_at)}</span>
+                      <span
+                        title={formatTime(item.latest_reported_at)}
+                        suppressHydrationWarning
+                      >
+                        {timeAgo(item.latest_reported_at)}
+                      </span>
                     </div>
 
-                    <p className="text-sm text-zinc-900 dark:text-zinc-100 leading-relaxed break-words">
-                      {r.thought_content ?? '[Thought already deleted]'}
+                    <PostedByRow
+                      author={item.author}
+                      hideEmails={hideEmails}
+                      copiedId={copiedId}
+                      onCopyId={handleCopyId}
+                      onFilterUser={setUserFilter}
+                    />
+
+                    <p className="text-sm text-zinc-900 dark:text-zinc-100 leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                      {item.thought_content ?? '[Thought already deleted]'}
                     </p>
+
+                    <ReportsPanel
+                      reports={item.reports}
+                      hideEmails={hideEmails}
+                      copiedId={copiedId}
+                      busyKey={busyKey}
+                      onCopyId={handleCopyId}
+                      onFilterUser={setUserFilter}
+                      onDismissSingle={(reportId) =>
+                        runModAction(
+                          `resolve-single-${reportId}`,
+                          { action: 'resolve_report', reportId },
+                          'Report dismissed.'
+                        )
+                      }
+                    />
 
                     <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-[11px]">
                       <button
@@ -331,25 +743,30 @@ export default function AdminConsole({
                         disabled={busyKey !== null}
                         onClick={() =>
                           runModAction(
-                            `resolve-${r.id}`,
-                            { action: 'resolve_report', reportId: r.id },
-                            'Report dismissed.'
+                            `resolve-${item.key}`,
+                            {
+                              action: 'resolve_report',
+                              reportIds: item.reports.map((r) => r.id),
+                            },
+                            item.reports.length > 1
+                              ? `Dismissed ${item.reports.length} reports.`
+                              : 'Report dismissed.'
                           )
                         }
                         className="px-2.5 py-1.5 rounded-lg bg-stone-100 border border-stone-200 text-zinc-800 hover:bg-stone-200 dark:bg-zinc-800 dark:border-transparent dark:text-zinc-200 dark:hover:bg-zinc-700 cursor-pointer disabled:opacity-40"
                       >
-                        dismiss
+                        {item.reports.length > 1 ? 'dismiss all' : 'dismiss'}
                       </button>
 
-                      {r.thought_id && (
+                      {item.thought_id && (
                         <button
                           type="button"
                           disabled={busyKey !== null}
                           onClick={() =>
                             runModAction(
-                              `nuke-rep-${r.id}`,
-                              { action: 'nuke_thought', thoughtId: r.thought_id },
-                              'Thought deleted and report resolved.'
+                              `nuke-rep-${item.key}`,
+                              { action: 'nuke_thought', thoughtId: item.thought_id },
+                              'Thought deleted and reports resolved.'
                             )
                           }
                           className="px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 dark:bg-rose-600/20 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-600/30 flex items-center gap-1 cursor-pointer disabled:opacity-40"
@@ -359,26 +776,26 @@ export default function AdminConsole({
                         </button>
                       )}
 
-                      {r.thought_author_id && (
+                      {item.author.id && (
                         <button
                           type="button"
                           disabled={busyKey !== null}
                           onClick={() => {
-                            if (!r.thought_author_id) return
+                            if (!item.author.id) return
                             runModAction(
-                              `ghost-rep-${r.id}`,
+                              `ghost-rep-${item.key}`,
                               {
                                 action: 'shadowban',
-                                userId: r.thought_author_id,
-                                reason: `Reported: ${r.reason}`,
+                                userId: item.author.id,
+                                reason: `Reported: ${item.reports[0]?.reason ?? 'inappropriate'}`,
                               },
-                              `Shadowbanned user ${shortId(r.thought_author_id)}.`
+                              `Shadowbanned author ${shortId(item.author.id)}.`
                             )
                           }}
                           className="px-2.5 py-1.5 rounded-lg bg-purple-50 border border-purple-300 text-purple-800 hover:bg-purple-100 dark:bg-purple-600/20 dark:border-purple-500/40 dark:text-purple-300 dark:hover:bg-purple-600/30 flex items-center gap-1 cursor-pointer disabled:opacity-40"
                         >
                           <Ghost className="w-3 h-3" />
-                          shadowban
+                          shadowban author
                         </button>
                       )}
                     </div>
@@ -388,21 +805,27 @@ export default function AdminConsole({
             </section>
 
             {/* OpenAI Moderation Logs */}
-            <section className="space-y-3">
+            <section className="min-w-0 space-y-3">
               <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
                 <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                Filter Queue ({initialLogs.length})
+                Filter Queue (
+                {userFilter
+                  ? `${filteredLogs.length} / ${initialLogs.length}`
+                  : initialLogs.length}
+                )
               </div>
 
-              {initialLogs.length === 0 ? (
+              {filteredLogs.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white/60 dark:bg-transparent p-6 text-center font-mono text-xs text-zinc-500">
-                  No unreviewed filter events.
+                  {userFilter
+                    ? 'No filter queue items match this user.'
+                    : 'No unreviewed filter events.'}
                 </p>
               ) : (
-                initialLogs.map((log) => (
+                filteredLogs.map((log) => (
                   <article
                     key={log.id}
-                    className="rounded-2xl bg-white dark:bg-[#111114] border border-stone-200 dark:border-zinc-800 p-4 space-y-3"
+                    className="min-w-0 max-w-full rounded-2xl bg-white dark:bg-[#111114] border border-stone-200 dark:border-zinc-800 p-4 space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
                       <div className="flex items-center gap-1.5 flex-wrap">
@@ -419,12 +842,37 @@ export default function AdminConsole({
                           {log.triggered_category} ({log.max_score.toFixed(2)})
                         </span>
                       </div>
-                      <span className="text-zinc-500 shrink-0">{shortId(log.author_id)}</span>
+                      <span
+                        className="text-zinc-500 shrink-0"
+                        title={formatTime(log.created_at)}
+                        suppressHydrationWarning
+                      >
+                        {timeAgo(log.created_at)}
+                      </span>
                     </div>
 
-                    <p className="text-sm text-zinc-900 dark:text-zinc-100 leading-relaxed break-words">
+                    <PostedByRow
+                      author={log.author}
+                      hideEmails={hideEmails}
+                      copiedId={copiedId}
+                      onCopyId={handleCopyId}
+                      onFilterUser={setUserFilter}
+                    />
+
+                    <p className="text-sm text-zinc-900 dark:text-zinc-100 leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                       {log.content}
                     </p>
+
+                    {log.reports.length > 0 && (
+                      <ReportsPanel
+                        reports={log.reports}
+                        hideEmails={hideEmails}
+                        copiedId={copiedId}
+                        busyKey={busyKey}
+                        onCopyId={handleCopyId}
+                        onFilterUser={setUserFilter}
+                      />
+                    )}
 
                     <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-[11px]">
                       {log.decision === 'quarantine' && (log.thought_id || log.reply_id) && (
@@ -515,13 +963,13 @@ export default function AdminConsole({
                               userId: log.author_id,
                               reason: `Filter ${log.triggered_category} (${log.max_score.toFixed(2)})`,
                             },
-                            `Shadowbanned user ${shortId(log.author_id)}.`
+                            `Shadowbanned author ${shortId(log.author_id)}.`
                           )
                         }
                         className="px-2.5 py-1.5 rounded-lg bg-purple-50 border border-purple-300 text-purple-800 hover:bg-purple-100 dark:bg-purple-600/20 dark:border-purple-500/40 dark:text-purple-300 dark:hover:bg-purple-600/30 flex items-center gap-1 cursor-pointer disabled:opacity-40"
                       >
                         <Ghost className="w-3 h-3" />
-                        shadowban
+                        shadowban author
                       </button>
                     </div>
                   </article>
@@ -533,90 +981,141 @@ export default function AdminConsole({
 
         {/* TAB 2: LIVE FEED MONITOR (3-Column Grid on Desktop) */}
         {tab === 'live' && (
-          <section className="space-y-3">
+          <section className="min-w-0 space-y-3">
             <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
               <Radio className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
-              Live Cycle Posts ({initialLiveThoughts.length})
+              Live Cycle Posts (
+              {userFilter
+                ? `${filteredLiveThoughts.length} / ${initialLiveThoughts.length}`
+                : initialLiveThoughts.length}
+              )
             </div>
 
-            {initialLiveThoughts.length === 0 ? (
+            {filteredLiveThoughts.length === 0 ? (
               <p className="rounded-xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white/60 dark:bg-transparent p-6 text-center font-mono text-xs text-zinc-500">
-                No thoughts in the current cycle yet.
+                {userFilter
+                  ? 'No live posts match this user.'
+                  : 'No thoughts in the current cycle yet.'}
               </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 items-start">
-                {initialLiveThoughts.map((t) => (
-                  <article
-                    key={t.id}
-                    className="rounded-2xl bg-white dark:bg-[#111114] border border-stone-200 dark:border-zinc-800 p-4 space-y-3"
-                  >
-                    <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="px-2 py-0.5 rounded-full bg-stone-100 border border-stone-200 text-zinc-700 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-300">
-                          #{t.frequency}
+                {filteredLiveThoughts.map((t) => {
+                  const isReportsOpen = Boolean(expandedLiveReports[t.id])
+                  return (
+                    <article
+                      key={t.id}
+                      className="min-w-0 max-w-full rounded-2xl bg-white dark:bg-[#111114] border border-stone-200 dark:border-zinc-800 p-4 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-full bg-stone-100 border border-stone-200 text-zinc-700 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-300">
+                            #{t.frequency}
+                          </span>
+                          {t.is_hidden && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-900 border border-amber-600/35 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30">
+                              hidden
+                            </span>
+                          )}
+                          {t.is_shadowbanned && (
+                            <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-800 border border-purple-500/35 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30">
+                              ghosted
+                            </span>
+                          )}
+                          {t.reports.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => toggleLiveReports(t.id)}
+                              aria-expanded={isReportsOpen}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border transition cursor-pointer ${
+                                t.reports.some((r) => isUrgentReportReason(r.reason))
+                                  ? 'bg-rose-500/12 text-rose-800 border-rose-500/35 hover:bg-rose-500/20 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40 dark:hover:bg-rose-500/30'
+                                  : 'bg-amber-500/12 text-amber-900 border-amber-600/30 hover:bg-amber-500/20 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/35 dark:hover:bg-amber-500/25'
+                              }`}
+                            >
+                              <Flag className="w-2.5 h-2.5" />
+                              <span>
+                                {t.reports.length === 1
+                                  ? '1 report'
+                                  : `${t.reports.length} reports`}
+                              </span>
+                              {isReportsOpen ? (
+                                <ChevronUp className="w-2.5 h-2.5" />
+                              ) : (
+                                <ChevronDown className="w-2.5 h-2.5" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                        <span className="text-zinc-500 shrink-0">
+                          {t.echo_count}e · {t.reply_count}r
                         </span>
-                        <span className="text-zinc-500">user {shortId(t.author_id)}</span>
-                        {t.is_hidden && (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-900 border border-amber-600/35 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30">
-                            hidden
-                          </span>
-                        )}
-                        {t.is_shadowbanned && (
-                          <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-800 border border-purple-500/35 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30">
-                            ghosted
-                          </span>
-                        )}
                       </div>
-                      <span className="text-zinc-500 shrink-0">
-                        {t.echo_count}e · {t.reply_count}r
-                      </span>
-                    </div>
 
-                    <p className="text-sm text-zinc-900 dark:text-zinc-100 leading-relaxed break-words">
-                      {t.content}
-                    </p>
+                      <PostedByRow
+                        author={t.author}
+                        hideEmails={hideEmails}
+                        copiedId={copiedId}
+                        onCopyId={handleCopyId}
+                        onFilterUser={setUserFilter}
+                      />
 
-                    <div className="flex items-center gap-2 pt-1 font-mono text-[11px]">
-                      <button
-                        type="button"
-                        disabled={busyKey !== null}
-                        onClick={() =>
-                          runModAction(
-                            `nuke-live-${t.id}`,
-                            { action: 'nuke_thought', thoughtId: t.id },
-                            'Live thought deleted.'
-                          )
-                        }
-                        className="px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 dark:bg-rose-600/20 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-600/30 flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        nuke
-                      </button>
+                      <p className="text-sm text-zinc-900 dark:text-zinc-100 leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                        {t.content}
+                      </p>
 
-                      {!t.is_shadowbanned && (
+                      {t.reports.length > 0 && isReportsOpen && (
+                        <ReportsPanel
+                          reports={t.reports}
+                          hideEmails={hideEmails}
+                          copiedId={copiedId}
+                          busyKey={busyKey}
+                          onCopyId={handleCopyId}
+                          onFilterUser={setUserFilter}
+                        />
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1 font-mono text-[11px]">
                         <button
                           type="button"
                           disabled={busyKey !== null}
                           onClick={() =>
                             runModAction(
-                              `ghost-live-${t.id}`,
-                              {
-                                action: 'shadowban',
-                                userId: t.author_id,
-                                reason: 'Shadowbanned from live feed',
-                              },
-                              `Shadowbanned user ${shortId(t.author_id)}.`
+                              `nuke-live-${t.id}`,
+                              { action: 'nuke_thought', thoughtId: t.id },
+                              'Live thought deleted.'
                             )
                           }
-                          className="px-2.5 py-1.5 rounded-lg bg-purple-50 border border-purple-300 text-purple-800 hover:bg-purple-100 dark:bg-purple-600/20 dark:border-purple-500/40 dark:text-purple-300 dark:hover:bg-purple-600/30 flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                          className="px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-300 text-rose-700 hover:bg-rose-100 dark:bg-rose-600/20 dark:border-rose-500/40 dark:text-rose-300 dark:hover:bg-rose-600/30 flex items-center gap-1 cursor-pointer disabled:opacity-40"
                         >
-                          <Ghost className="w-3 h-3" />
-                          shadowban author
+                          <Trash2 className="w-3 h-3" />
+                          nuke
                         </button>
-                      )}
-                    </div>
-                  </article>
-                ))}
+
+                        {!t.is_shadowbanned && (
+                          <button
+                            type="button"
+                            disabled={busyKey !== null}
+                            onClick={() =>
+                              runModAction(
+                                `ghost-live-${t.id}`,
+                                {
+                                  action: 'shadowban',
+                                  userId: t.author_id,
+                                  reason: 'Shadowbanned from live feed',
+                                },
+                                `Shadowbanned author ${shortId(t.author_id)}.`
+                              )
+                            }
+                            className="px-2.5 py-1.5 rounded-lg bg-purple-50 border border-purple-300 text-purple-800 hover:bg-purple-100 dark:bg-purple-600/20 dark:border-purple-500/40 dark:text-purple-300 dark:hover:bg-purple-600/30 flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                          >
+                            <Ghost className="w-3 h-3" />
+                            shadowban author
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  )
+                })}
               </div>
             )}
           </section>
@@ -659,7 +1158,7 @@ export default function AdminConsole({
 
                 {upcomingPrompts.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white/60 dark:bg-transparent p-6 text-center font-mono text-xs text-zinc-500">
-                    Queue is empty — add prompts on the left before the next wipe.
+                    Queue is empty. Add prompts on the left before the next wipe.
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -674,7 +1173,7 @@ export default function AdminConsole({
                               next
                             </span>
                           )}
-                          <p className="text-sm text-zinc-900 dark:text-zinc-100 leading-snug">
+                          <p className="text-sm text-zinc-900 dark:text-zinc-100 leading-snug break-words [overflow-wrap:anywhere]">
                             {p.prompt}
                           </p>
                         </div>
@@ -717,7 +1216,9 @@ export default function AdminConsole({
                       key={p.id}
                       className="rounded-xl bg-[#F4F2EC] dark:bg-zinc-950 border border-stone-200/90 dark:border-zinc-900 p-3 flex items-center justify-between gap-3"
                     >
-                      <p className="text-xs text-zinc-600 dark:text-zinc-400">{p.prompt}</p>
+                      <p className="text-xs text-zinc-600 dark:text-zinc-400 break-words [overflow-wrap:anywhere]">
+                        {p.prompt}
+                      </p>
                       <p className="font-mono text-[10px] text-zinc-500 dark:text-zinc-600 shrink-0">
                         {p.used_at ? formatTime(p.used_at) : ''}
                       </p>
@@ -734,45 +1235,84 @@ export default function AdminConsole({
           <section className="space-y-3">
             <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
               <Ghost className="w-3.5 h-3.5 text-purple-700 dark:text-purple-400" />
-              Shadowbanned Users ({initialShadowbanned.length})
+              Shadowbanned Users (
+              {userFilter
+                ? `${filteredShadowbanned.length} / ${initialShadowbanned.length}`
+                : initialShadowbanned.length}
+              )
             </div>
 
-            {initialShadowbanned.length === 0 ? (
+            {filteredShadowbanned.length === 0 ? (
               <p className="rounded-xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white/60 dark:bg-transparent p-6 text-center font-mono text-xs text-zinc-500">
-                No shadowbanned users right now.
+                {userFilter
+                  ? 'No shadowbanned users match this filter.'
+                  : 'No shadowbanned users right now.'}
               </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
-                {initialShadowbanned.map((u) => (
-                  <div
-                    key={u.user_id}
-                    className="rounded-xl bg-white dark:bg-[#111114] border border-stone-200 dark:border-zinc-800 p-3.5 flex items-center justify-between gap-3"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <p className="font-mono text-xs text-zinc-900 dark:text-zinc-200 truncate">
-                        {u.user_id}
-                      </p>
-                      <p className="font-mono text-[10px] text-zinc-500">
-                        {u.reason ?? 'No reason'} · {formatTime(u.updated_at)}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={busyKey !== null}
-                      onClick={() =>
-                        runModAction(
-                          `unban-${u.user_id}`,
-                          { action: 'unshadowban', userId: u.user_id },
-                          `Unbanned user ${shortId(u.user_id)}.`
-                        )
-                      }
-                      className="shrink-0 px-2.5 py-1.5 rounded-lg bg-stone-100 border border-stone-200 text-zinc-800 hover:bg-stone-200 dark:bg-zinc-800 dark:border-transparent dark:text-zinc-200 dark:hover:bg-zinc-700 font-mono text-[11px] cursor-pointer disabled:opacity-40"
+                {filteredShadowbanned.map((u) => {
+                  const hasEmail = Boolean(u.user.email)
+                  return (
+                    <div
+                      key={u.user_id}
+                      className="min-w-0 rounded-xl bg-white dark:bg-[#111114] border border-stone-200 dark:border-zinc-800 p-3.5 flex items-center justify-between gap-3"
                     >
-                      unban
-                    </button>
-                  </div>
-                ))}
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setUserFilter({
+                                id: u.user_id,
+                                label: u.user.email ?? shortId(u.user_id),
+                                isEmail: hasEmail,
+                              })
+                            }
+                            className="font-mono text-xs text-zinc-900 dark:text-zinc-200 truncate hover:underline cursor-pointer text-left"
+                          >
+                            <span className={hasEmail && hideEmails ? 'blur-xs select-none' : ''}>
+                              {u.user.email ?? 'Deleted user'}
+                            </span>
+                          </button>
+                          <span className="font-mono text-[10px] text-zinc-500 shrink-0">
+                            {shortId(u.user_id)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyId(u.user_id)}
+                            title="Copy full user UUID"
+                            aria-label="Copy shadowbanned user UUID"
+                            className="p-0.5 rounded hover:bg-stone-100 dark:hover:bg-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 transition cursor-pointer shrink-0"
+                          >
+                            {copiedId === u.user_id ? (
+                              <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                          </button>
+                        </div>
+                        <p className="font-mono text-[10px] text-zinc-500">
+                          {u.reason ?? 'No reason'} · {formatTime(u.updated_at)}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={busyKey !== null}
+                        onClick={() =>
+                          runModAction(
+                            `unban-${u.user_id}`,
+                            { action: 'unshadowban', userId: u.user_id },
+                            `Unbanned user ${shortId(u.user_id)}.`
+                          )
+                        }
+                        className="shrink-0 px-2.5 py-1.5 rounded-lg bg-stone-100 border border-stone-200 text-zinc-800 hover:bg-stone-200 dark:bg-zinc-800 dark:border-transparent dark:text-zinc-200 dark:hover:bg-zinc-700 font-mono text-[11px] cursor-pointer disabled:opacity-40"
+                      >
+                        unban
+                      </button>
+                    </div>
+                  )
+                })}
               </div>
             )}
           </section>

@@ -48,6 +48,7 @@ import MasonryColumns, { estimateThoughtHeight } from './MasonryColumns'
 import ReplyDrawer from './ReplyDrawer'
 import VaultView from './VaultView'
 import ShareModal from './ShareModal'
+import ReportModal, { type ReportTarget } from './ReportModal'
 import ActivityDrawer from './ActivityDrawer'
 import SettingsDrawer from './SettingsDrawer'
 
@@ -116,6 +117,8 @@ export default function KytShell({
   const [showSettings, setShowSettings] = useState(false)
   const [activeThread, setActiveThread] = useState<PublicThought | null>(null)
   const [shareThought, setShareThought] = useState<PublicThought | null>(null)
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
+  const [reportedIds, setReportedIds] = useState<Record<string, true>>({})
   const [remainingMs, setRemainingMs] = useState<number | null>(null)
   const wipeRefreshed = useRef(false)
 
@@ -165,6 +168,7 @@ export default function KytShell({
     showInfo ||
     Boolean(activeThread) ||
     Boolean(shareThought) ||
+    Boolean(reportTarget) ||
     showAuth
 
   const {
@@ -935,9 +939,11 @@ export default function KytShell({
                   <ThoughtCard
                     thought={t}
                     tag={thoughtTags.get(t.id) ?? null}
+                    isReported={Boolean(reportedIds[t.id])}
                     onRequireAuth={requireAuth}
                     onOpenReplies={(selected) => setActiveThread(selected)}
                     onShare={(selected) => setShareThought(selected)}
+                    onReport={(selected) => setReportTarget({ thoughtId: selected.id })}
                     onEchoChange={handleEchoChange}
                     onDelete={handleVaultDelete}
                     onBlocked={(id) => {
@@ -1062,6 +1068,16 @@ export default function KytShell({
             : null
         }
         onClose={() => setShareThought(null)}
+      />
+
+      <ReportModal
+        open={Boolean(reportTarget)}
+        target={reportTarget}
+        onClose={() => setReportTarget(null)}
+        onSubmitted={(submitted) => {
+          setReportedIds((prev) => ({ ...prev, [submitted.thoughtId]: true }))
+          setReportTarget(null)
+        }}
       />
 
       <ActivityDrawer
