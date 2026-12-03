@@ -130,17 +130,17 @@ export default function ReplyDrawer({
             </div>
 
             {/* Original Thought */}
-            <div className="px-5 py-3.5 bg-[#F4F2EC] dark:bg-zinc-950/70 border-b border-stone-200/90 dark:border-zinc-900 space-y-1.5">
+            <div className="min-w-0 px-5 py-3.5 bg-[#F4F2EC] dark:bg-zinc-950/70 border-b border-stone-200/90 dark:border-zinc-900 space-y-1.5">
               <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-zinc-900 text-white dark:bg-zinc-800 dark:text-zinc-200">
                 OP
               </span>
-              <p className="text-sm text-zinc-900 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap break-words">
+              <p className="text-sm text-zinc-900 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                 <FormattedText text={thought.content} />
               </p>
             </div>
 
             {/* Replies list */}
-            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+            <div className="flex-1 min-w-0 overflow-y-auto px-5 py-4 space-y-3">
               {loading ? (
                 <p className="text-xs font-mono text-zinc-500 text-center py-6">
                   loading aliases...
@@ -153,7 +153,7 @@ export default function ReplyDrawer({
                 replies.map((r) => (
                   <div
                     key={r.id}
-                    className="rounded-xl bg-white dark:bg-[#141418] border border-stone-200 dark:border-zinc-800/70 p-3 space-y-1.5"
+                    className="min-w-0 max-w-full rounded-xl bg-white dark:bg-[#141418] border border-stone-200 dark:border-zinc-800/70 p-3 space-y-1.5"
                   >
                     <div className="flex items-center justify-between font-mono text-[11px]">
                       <span
@@ -167,7 +167,7 @@ export default function ReplyDrawer({
                       </span>
                       {r.is_mine && <span className="text-zinc-500">you</span>}
                     </div>
-                    <p className="text-sm text-zinc-900 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap break-words">
+                    <p className="text-sm text-zinc-900 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                       <FormattedText text={r.content} />
                     </p>
                   </div>

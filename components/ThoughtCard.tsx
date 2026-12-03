@@ -153,7 +153,7 @@ export default function ThoughtCard({
 
   return (
     <article
-      className={`relative rounded-2xl border p-4 space-y-3.5 shadow-sm dark:shadow-none transition ${styles.card} ${
+      className={`relative min-w-0 max-w-full rounded-2xl border p-4 space-y-3.5 shadow-sm dark:shadow-none transition ${styles.card} ${
         thought.echo_count >= 50 ? 'ring-1 ring-amber-400/40' : ''
       }`}
     >
@@ -182,7 +182,7 @@ export default function ThoughtCard({
         {reported && <span className="text-rose-500 uppercase">reported</span>}
       </div>
 
-      <p className={`whitespace-pre-wrap break-words ${fontClass}`}>
+      <p className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${fontClass}`}>
         <FormattedText text={thought.content} />
       </p>
 

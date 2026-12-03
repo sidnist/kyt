@@ -57,6 +57,7 @@ Every 24 hours is a single **Cycle** anchored by one shared daily prompt. Anyone
 ### Base Surfaces, Typography Voices & Appearance
 - **5 Base Surfaces**: `Obsidian` (dark slate), `Receipt` (warm paper), `Sticky` (yellow note), `Dusk` (indigo gradient), and `Terminal` (phosphor green).
 - **4 Voices**: `Clean` (*Plus Jakarta Sans*), `Mono` (*JetBrains Mono*), `Serif` (*Instrument Serif*), and `LOUD` (*Oswald* uppercase).
+- **Inline Formatting**: Lightweight `*italics*` and `~~strikethrough~~` markdown syntax works in thoughts and replies, rendered across cards, Story PNGs, and Open Graph images.
 - **Dark & Light Mode**: Flicker-free Dark (default) and warm editorial Light mode across the entire board, drawers, modals, and legal pages—synced across tabs while keeping every card skin's authentic palette and pure-CSS texture intact.
 
 ### 7 Rare Milestone Skins
@@ -113,7 +114,7 @@ kyt/
 │   ├── api/
 │   │   ├── account/            # JSON vault export & account deletion
 │   │   ├── admin/              # Moderation & prompt management endpoints
-│   │   ├── notifications/      # Activity feed fetch & mark-as-read
+│   │   ├── notifications/      # Activity feed fetch, mark-as-read & soft-dismiss
 │   │   ├── replies/            # Anonymous thread fetch & reply creation
 │   │   ├── settings/           # Card presets, sound toggle & author blocks
 │   │   └── thoughts/           # Thought creation & deletion
@@ -135,6 +136,7 @@ kyt/
 │   ├── ActivityDrawer.tsx      # Replies, milestones, skin unlocks & Survivor alerts
 │   ├── SettingsDrawer.tsx      # Appearance, presets, rare skins, export & blocks
 │   ├── SignInModal.tsx         # Google OAuth sign-in modal
+│   ├── InfoModal.tsx           # First-visit intro modal & info sheet
 │   └── AdminConsole.tsx        # Admin moderation & prompt queue UI
 ├── lib/
 │   ├── supabase/               # Browser, SSR server, proxy & admin clients
@@ -184,7 +186,7 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 > [!TIP]
-> Visit `http://localhost:3000/?mock_tags=1&mock_reload=1` during `npm run dev` to preview all 12 card surfaces (5 base + 7 rare skins), all 4 live traction tags, all Activity notification types, and the floating reload pill across both Dark and Light mode without creating extra accounts. These previews are strictly development-only and stripped from production builds.
+> Visit `http://localhost:3000/?mock_tags=1&mock_reload=1` during `npm run dev` to preview all 12 card surfaces (5 base + 7 rare skins), all 4 live traction tags, all Activity notification types, and the floating reload pill across both Dark and Light mode without creating extra accounts (add `&mock_intro=1` to preview the first-visit intro modal). These previews are strictly development-only and stripped from production builds.
 
 ### 4. Production build check
 

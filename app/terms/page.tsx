@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
+import LogoMark from '@/components/LogoMark'
 
 export const metadata: Metadata = {
   title: 'Terms of Service — kyt',
@@ -56,7 +57,7 @@ export default function TermsPage() {
       {/* Header */}
       <header className="flex items-center justify-between pb-6 mb-8 border-b border-stone-200/90 dark:border-zinc-900">
         <Link href="/" className="flex items-center gap-3 group">
-          <img src="/logo.svg" alt="kyt" className="w-8 h-8 rounded-lg" />
+          <LogoMark className="h-5 w-auto shrink-0 text-zinc-950 dark:text-white" />
           <span className="font-mono text-xs text-zinc-600 group-hover:text-zinc-950 dark:text-zinc-400 dark:group-hover:text-white flex items-center gap-1.5 transition">
             <ArrowLeft className="w-3.5 h-3.5" />
             back to kyt

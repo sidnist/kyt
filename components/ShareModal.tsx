@@ -6,6 +6,7 @@ import { Check, Copy, Download, Share2, X } from 'lucide-react'
 import type { PublicThought } from '@/lib/types'
 import type { FontId, SurfaceId } from '@/lib/surfaces'
 import { parseInlineFormat } from '@/lib/inlineFormat'
+import { drawLogoMark, getContrastInk } from '@/lib/logoMark'
 
 const CANVAS_THEMES: Record<
   SurfaceId,
@@ -181,6 +182,57 @@ function wrapFormattedLines(
         if (currentLine.length === 0 && isSpace) continue
 
         const width = ctx.measureText(piece).width
+        if (!isSpace && width > maxWidth) {
+          if (currentLine.length > 0) {
+            while (
+              currentLine.length > 0 &&
+              /^\s+$/.test(currentLine[currentLine.length - 1].text)
+            ) {
+              currentLine.pop()
+            }
+            if (currentLine.length > 0) {
+              lines.push(currentLine)
+            }
+            currentLine = []
+            currentWidth = 0
+          }
+
+          let chunk = ''
+          let chunkWidth = 0
+          for (const ch of Array.from(piece)) {
+            const candidate = chunk + ch
+            const candidateWidth = ctx.measureText(candidate).width
+            if (chunk.length > 0 && candidateWidth > maxWidth) {
+              lines.push([
+                {
+                  text: chunk,
+                  italic: seg.italic,
+                  strike: seg.strike,
+                  width: chunkWidth,
+                },
+              ])
+              chunk = ch
+              chunkWidth = ctx.measureText(ch).width
+            } else {
+              chunk = candidate
+              chunkWidth = candidateWidth
+            }
+          }
+
+          if (chunk.length > 0) {
+            currentLine = [
+              {
+                text: chunk,
+                italic: seg.italic,
+                strike: seg.strike,
+                width: chunkWidth,
+              },
+            ]
+            currentWidth = chunkWidth
+          }
+          continue
+        }
+
         if (currentLine.length > 0 && currentWidth + width > maxWidth && !isSpace) {
           while (
             currentLine.length > 0 &&
@@ -210,19 +262,113 @@ function wrapFormattedLines(
   return lines.slice(0, 12)
 }
 
+function wrapPromptLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const normalized = text.replace(/\s+/g, ' ').trim()
+  if (!normalized) return []
+
+  const words = normalized.split(' ')
+  const lines: string[] = []
+  let current = ''
+  let overflowed = false
+
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]
+    const candidate = current ? `${current} ${word}` : word
+
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate
+      continue
+    }
+
+    if (current) {
+      if (lines.length + 1 >= maxLines) {
+        overflowed = true
+        break
+      }
+      lines.push(current)
+      current = ''
+    }
+
+    if (ctx.measureText(word).width > maxWidth) {
+      let chunk = ''
+      for (const ch of Array.from(word)) {
+        if (ctx.measureText(chunk + ch).width <= maxWidth) {
+          chunk += ch
+        } else {
+          if (lines.length + 1 >= maxLines) {
+            current = chunk
+            overflowed = true
+            break
+          }
+          if (chunk) lines.push(chunk)
+          chunk = ch
+        }
+      }
+      if (overflowed) break
+      current = chunk
+    } else {
+      current = word
+    }
+  }
+
+  if (current) {
+    lines.push(current)
+  }
+
+  const capped = lines.slice(0, maxLines)
+  if (overflowed && capped.length > 0) {
+    const lastIdx = capped.length - 1
+    let chars = Array.from(capped[lastIdx].replace(/[.,;:!?\s]+$/, ''))
+    while (chars.length > 1 && ctx.measureText(`${chars.join('')}...`).width > maxWidth) {
+      chars = chars.slice(0, -1)
+      while (chars.length > 1 && /\s/.test(chars[chars.length - 1])) {
+        chars.pop()
+      }
+    }
+    capped[lastIdx] = `${chars.join('')}...`
+  }
+
+  return capped
+}
+
 export default function ShareModal({
   thought,
   cycleNumber,
+  promptText,
   onClose,
 }: {
   thought: PublicThought | null
   cycleNumber: number
+  promptText?: string | null
   onClose: () => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [promptOverride, setPromptOverride] = useState<{
+    thoughtId: string
+    include: boolean
+  } | null>(null)
+
+  const trimmedPrompt = promptText?.trim() ?? ''
+  const canShowPrompt = Boolean(
+    thought && thought.frequency === 'daily-prompt' && trimmedPrompt
+  )
+  const includePrompt =
+    thought && promptOverride?.thoughtId === thought.id
+      ? promptOverride.include
+      : true
+
+  function handleClose() {
+    setPromptOverride(null)
+    onClose()
+  }
 
   useEffect(() => {
     if (!thought) {
@@ -254,20 +400,77 @@ export default function ShareModal({
     ctx.fillRect(0, 0, W, H)
 
     // Top brand bar
-    ctx.fillStyle = '#F4F4F5'
-    ctx.font = '700 46px monospace'
-    ctx.fillText('kyt', 96, 210)
+    const backdropInk = getContrastInk(theme.bg)
+    drawLogoMark(ctx, {
+      x: 96,
+      y: 152,
+      height: 62,
+      color: backdropInk,
+    })
 
     ctx.fillStyle = '#71717A'
     ctx.font = '500 28px monospace'
     const cycleLabel = `CYCLE #${String(cycleNumber).padStart(3, '0')} · WIPES AT 00:00 UTC`
     ctx.fillText(cycleLabel, 96, 265)
 
-    // Main thought card
+    // Main thought card geometry (shifted cleanly when daily prompt is enabled)
     const cardX = 88
-    const cardY = 420
     const cardW = W - 176
     const cardH = 980
+    let cardY = 420
+
+    if (canShowPrompt && includePrompt) {
+      const promptFont = '500 36px system-ui, sans-serif'
+      const promptLineHeight = 48
+      const kickerHeight = 22
+      const kickerGap = 16
+      const promptToCardGap = 44
+
+      ctx.save()
+      ctx.font = promptFont
+      const promptLines = wrapPromptLines(ctx, trimmedPrompt, cardW - 32, 3)
+      ctx.restore()
+
+      if (promptLines.length > 0) {
+        const promptBlockHeight =
+          kickerHeight + kickerGap + promptLines.length * promptLineHeight
+        const totalGroupHeight = promptBlockHeight + promptToCardGap + cardH
+        const safeTop = 320
+        const safeBottom = 1545
+        const safeHeight = safeBottom - safeTop
+        const groupStartY = Math.max(
+          safeTop,
+          Math.round(safeTop + (safeHeight - totalGroupHeight) / 2)
+        )
+        const promptX = cardX + 8
+
+        ctx.save()
+        ctx.textBaseline = 'top'
+        ctx.textAlign = 'left'
+        ctx.fillStyle = backdropInk
+
+        // Kicker
+        ctx.save()
+        ctx.font = '600 22px monospace'
+        ctx.globalAlpha = 0.55
+        if ('letterSpacing' in ctx) {
+          ;(ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = '3px'
+        }
+        ctx.fillText('DAILY PROMPT', promptX, groupStartY)
+        ctx.restore()
+
+        // Wrapped prompt lines
+        ctx.font = promptFont
+        ctx.globalAlpha = 0.88
+        const promptTextStartY = groupStartY + kickerHeight + kickerGap
+        for (let i = 0; i < promptLines.length; i++) {
+          ctx.fillText(promptLines[i], promptX, promptTextStartY + i * promptLineHeight)
+        }
+        ctx.restore()
+
+        cardY = groupStartY + promptBlockHeight + promptToCardGap
+      }
+    }
 
     ctx.fillStyle = theme.card
     ctx.strokeStyle = theme.border
@@ -337,7 +540,7 @@ export default function ShareModal({
     ctx.textAlign = 'left'
 
     setPreviewUrl(canvas.toDataURL('image/png'))
-  }, [thought, cycleNumber])
+  }, [thought, cycleNumber, promptText, trimmedPrompt, canShowPrompt, includePrompt])
 
   async function handleCopyLink() {
     if (!thought) return
@@ -391,7 +594,7 @@ export default function ShareModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-50 bg-black/45 dark:bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-4"
-          onClick={onClose}
+          onClick={handleClose}
         >
           <motion.div
             initial={{ y: 40, opacity: 0 }}
@@ -406,7 +609,7 @@ export default function ShareModal({
               </span>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 p-1 cursor-pointer"
                 aria-label="Close share modal"
               >
@@ -423,6 +626,37 @@ export default function ShareModal({
                   alt="kyt Story card preview"
                   className="h-[340px] w-auto rounded-2xl border border-stone-300 dark:border-zinc-800 shadow-2xl"
                 />
+              </div>
+            )}
+
+            {canShowPrompt && (
+              <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-white/80 dark:bg-zinc-900/70 border border-stone-200/90 dark:border-zinc-800/90">
+                <span className="font-mono text-[11px] text-zinc-700 dark:text-zinc-300">
+                  Include daily prompt
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={includePrompt}
+                  aria-label="Include daily prompt"
+                  onClick={() => {
+                    if (!thought) return
+                    setPromptOverride({ thoughtId: thought.id, include: !includePrompt })
+                  }}
+                  className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                    includePrompt
+                      ? 'bg-zinc-900 border-zinc-900 dark:bg-white dark:border-white'
+                      : 'bg-stone-200 border-stone-300 dark:bg-zinc-800 dark:border-zinc-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3.5 w-3.5 rounded-full transition-transform ${
+                      includePrompt
+                        ? 'translate-x-[18px] bg-white dark:bg-zinc-950'
+                        : 'translate-x-0.5 bg-white dark:bg-zinc-400'
+                    }`}
+                  />
+                </button>
               </div>
             )}
 

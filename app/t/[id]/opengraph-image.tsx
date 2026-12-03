@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
 import { isValidUuid } from '@/lib/security'
 import { stripInlineFormat } from '@/lib/inlineFormat'
+import { LOGO_MARK } from '@/lib/logoMark'
 import type { SurfaceId } from '@/lib/surfaces'
 
 export const size = { width: 1200, height: 630 }
@@ -49,6 +50,8 @@ export default async function OgImage({
 
   const theme =
     OG_COLORS[(thought?.surface ?? 'obsidian') as SurfaceId] ?? OG_COLORS.obsidian
+  const logoHeight = 36
+  const logoWidth = Math.round((LOGO_MARK.width / LOGO_MARK.height) * logoHeight)
 
   return new ImageResponse(
     (
@@ -74,7 +77,21 @@ export default async function OgImage({
             fontWeight: 700,
           }}
         >
-          <span>kyt</span>
+          <svg
+            width={logoWidth}
+            height={logoHeight}
+            viewBox={`${LOGO_MARK.minX} ${LOGO_MARK.minY} ${LOGO_MARK.width} ${LOGO_MARK.height}`}
+            fill="none"
+          >
+            {LOGO_MARK.paths.map((path, index) => (
+              <path
+                key={index}
+                d={path.d}
+                fill={path.fill ?? '#F4F4F5'}
+                fillRule={path.fillRule ?? 'nonzero'}
+              />
+            ))}
+          </svg>
           <span style={{ fontSize: 20, color: '#71717A', fontWeight: 500 }}>
             ANONYMOUS · WIPES EVERY 24H
           </span>
@@ -90,6 +107,8 @@ export default async function OgImage({
             borderRadius: 28,
             padding: '44px 48px',
             minHeight: 340,
+            width: '100%',
+            overflow: 'hidden',
           }}
         >
           <div
@@ -99,6 +118,9 @@ export default async function OgImage({
               fontSize: 38,
               lineHeight: 1.35,
               fontWeight: 500,
+              maxWidth: '100%',
+              wordBreak: 'break-word',
+              overflowWrap: 'anywhere',
             }}
           >
             {thought

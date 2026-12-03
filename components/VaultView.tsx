@@ -59,7 +59,7 @@ export default function VaultView({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 min-w-0 max-w-full">
       {/* Segmented Switcher */}
       <div className="grid grid-cols-2 max-w-md p-1 rounded-xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 font-mono text-xs">
         <button
@@ -153,7 +153,7 @@ export default function VaultView({
 
                   return (
                     <article
-                      className={`rounded-2xl border p-4 space-y-3 shadow-sm dark:shadow-none ${styles.card}`}
+                      className={`min-w-0 max-w-full rounded-2xl border p-4 space-y-3 shadow-sm dark:shadow-none ${styles.card}`}
                     >
                       <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-wider">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -176,7 +176,7 @@ export default function VaultView({
                         </span>
                       </div>
 
-                      <p className={`whitespace-pre-wrap break-words ${fontClass}`}>
+                      <p className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${fontClass}`}>
                         <FormattedText text={t.content} />
                       </p>
 
@@ -254,7 +254,7 @@ export default function VaultView({
 
             return (
               <article
-                className={`rounded-2xl border p-4 space-y-3 shadow-sm dark:shadow-none ring-1 ring-amber-400/30 ${styles.card}`}
+                className={`min-w-0 max-w-full rounded-2xl border p-4 space-y-3 shadow-sm dark:shadow-none ring-1 ring-amber-400/30 ${styles.card}`}
               >
                 <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-wider">
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -271,11 +271,11 @@ export default function VaultView({
                   <span className={styles.muted}>{formatDate(s.archived_at)}</span>
                 </div>
 
-                <p className={`font-mono text-[11px] leading-snug ${styles.muted}`}>
+                <p className={`font-mono text-[11px] leading-snug break-words [overflow-wrap:anywhere] ${styles.muted}`}>
                   Prompt: “{s.prompt}”
                 </p>
 
-                <p className={`whitespace-pre-wrap break-words ${fontClass}`}>
+                <p className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${fontClass}`}>
                   <FormattedText text={s.content} />
                 </p>
 

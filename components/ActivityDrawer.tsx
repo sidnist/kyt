@@ -135,7 +135,7 @@ export default function ActivityDrawer({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-4">
+            <div className="flex-1 min-w-0 overflow-y-auto px-5 py-4">
               {items.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white/60 dark:bg-transparent p-8 text-center space-y-1.5">
                   <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
@@ -190,7 +190,7 @@ export default function ActivityDrawer({
                         className="mb-2.5 last:mb-0 overflow-hidden"
                       >
                         <div
-                          className={`group relative rounded-2xl border transition ${
+                          className={`group relative min-w-0 max-w-full rounded-2xl border transition ${
                             isClickable
                               ? 'hover:border-stone-400 dark:hover:border-zinc-700'
                               : ''
@@ -210,11 +210,11 @@ export default function ActivityDrawer({
                                 onSelectSkin()
                               }
                             }}
-                            className={`w-full text-left p-3.5 pr-10 ${
+                            className={`w-full min-w-0 max-w-full text-left p-3.5 pr-10 ${
                               isClickable ? 'cursor-pointer' : 'cursor-default'
                             }`}
                           >
-                            <div className="flex items-start gap-3">
+                            <div className="flex items-start gap-3 min-w-0">
                               {unlockedSkin && (
                                 <span
                                   className={`mt-0.5 w-8 h-8 rounded-lg border shrink-0 ${unlockedSkin.swatch}`}
@@ -237,7 +237,7 @@ export default function ActivityDrawer({
                                     {timeAgo(item.created_at)}
                                   </span>
                                 </div>
-                                <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-2">
+                                <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed line-clamp-2 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                                   {item.body}
                                 </p>
                               </div>

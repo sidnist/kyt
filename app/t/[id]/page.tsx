@@ -7,6 +7,7 @@ import { isValidUuid } from '@/lib/security'
 import { stripInlineFormat } from '@/lib/inlineFormat'
 import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/surfaces'
 import FormattedText from '@/components/FormattedText'
+import LogoMark from '@/components/LogoMark'
 
 export const dynamic = 'force-dynamic'
 
@@ -64,9 +65,9 @@ export default async function SharedThoughtPage({
 
   if (!thought) {
     return (
-      <main className="flex-1 w-full max-w-md mx-auto px-5 py-12 flex flex-col justify-between">
-        <Link href="/" className="inline-block w-fit">
-          <img src="/logo.svg" alt="kyt" className="w-8 h-8 rounded-lg" />
+      <main className="flex-1 min-w-0 w-full max-w-md mx-auto px-5 py-12 flex flex-col justify-between">
+        <Link href="/" className="inline-flex items-center w-fit">
+          <LogoMark aria-label="kyt" className="h-6 w-auto text-zinc-950 dark:text-white" />
         </Link>
 
         <div className="rounded-2xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-8 text-center space-y-4">
@@ -99,21 +100,21 @@ export default async function SharedThoughtPage({
   const fontClass = FONT_CLASS[thought.font as FontId] ?? FONT_CLASS.clean
 
   return (
-    <main className="flex-1 w-full max-w-md mx-auto px-5 py-8 flex flex-col justify-between">
+    <main className="flex-1 min-w-0 w-full max-w-md mx-auto px-5 py-8 flex flex-col justify-between">
       <div className="flex items-center justify-between">
-        <Link href="/">
-          <img src="/logo.svg" alt="kyt" className="w-8 h-8 rounded-lg" />
+        <Link href="/" className="inline-flex items-center">
+          <LogoMark aria-label="kyt" className="h-6 w-auto text-zinc-950 dark:text-white" />
         </Link>
         <span className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-white border border-stone-200 text-zinc-600 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-400">
           live · wipes at 00:00 UTC
         </span>
       </div>
 
-      <div className="space-y-5 my-auto">
+      <div className="space-y-5 my-auto min-w-0 max-w-full">
         <article
-          className={`rounded-2xl border p-5 space-y-4 shadow-sm dark:shadow-none ${styles.card}`}
+          className={`min-w-0 max-w-full rounded-2xl border p-5 space-y-4 shadow-sm dark:shadow-none ${styles.card}`}
         >
-          <p className={`whitespace-pre-wrap break-words ${fontClass}`}>
+          <p className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${fontClass}`}>
             <FormattedText text={thought.content} />
           </p>
           <div

@@ -41,6 +41,7 @@ import type {
 } from '@/lib/types'
 import SignInModal from './SignInModal'
 import InfoModal from './InfoModal'
+import LogoMark from './LogoMark'
 import ComposerDrawer from './ComposerDrawer'
 import ThoughtCard from './ThoughtCard'
 import MasonryColumns, { estimateThoughtHeight } from './MasonryColumns'
@@ -467,13 +468,16 @@ export default function KytShell({
   const promptText = initialCycle?.prompt ?? 'Say the thing you almost texted today.'
 
   return (
-    <div className="flex-1 w-full max-w-[430px] md:max-w-3xl lg:max-w-6xl mx-auto flex flex-col lg:flex-row bg-[#FAF9F6] dark:bg-[#09090B] lg:border-x lg:border-stone-200/90 dark:lg:border-zinc-900">
+    <div className="flex-1 min-w-0 w-full max-w-[430px] md:max-w-3xl lg:max-w-6xl mx-auto flex flex-col lg:flex-row bg-[#FAF9F6] dark:bg-[#09090B] lg:border-x lg:border-stone-200/90 dark:lg:border-zinc-900">
       {/* Desktop Sticky Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-80 shrink-0 sticky top-0 h-dvh border-r border-stone-200/90 dark:border-zinc-900 p-6 justify-between bg-[#FAF9F6] dark:bg-[#09090B]">
         <div className="space-y-6">
           {/* Brand + Wipe Countdown */}
           <div className="flex items-center justify-between gap-2">
-            <img src="/logo.svg" alt="kyt" className="w-9 h-9 rounded-lg" />
+            <LogoMark
+              aria-label="kyt"
+              className="h-6 w-auto shrink-0 text-zinc-950 dark:text-white"
+            />
             <span
               className={`text-[11px] font-mono px-2.5 py-1 rounded-full border ${
                 isFinalHour
@@ -649,7 +653,10 @@ export default function KytShell({
         {/* Mobile & Tablet Header */}
         <header className="lg:hidden sticky top-0 z-30 bg-[#FAF9F6]/90 dark:bg-[#09090B]/90 backdrop-blur-md border-b border-stone-200/90 dark:border-zinc-900 px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <img src="/logo.svg" alt="kyt" className="w-7 h-7 rounded-md shrink-0" />
+            <LogoMark
+              aria-label="kyt"
+              className="h-5 w-auto shrink-0 text-zinc-950 dark:text-white"
+            />
             <span
               className={`text-[11px] font-mono px-2 py-0.5 rounded-full border whitespace-nowrap ${
                 isFinalHour
@@ -738,7 +745,7 @@ export default function KytShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 pt-4 pb-24 lg:px-8 lg:py-7 lg:pb-12">
+        <main className="flex-1 min-w-0 px-4 pt-4 pb-24 lg:px-8 lg:py-7 lg:pb-12">
           {/* Zero-height sticky floating feed reload pill */}
           <div className="sticky top-16 lg:top-5 z-20 h-0 overflow-visible flex justify-center pointer-events-none">
             <AnimatePresence>
@@ -815,18 +822,18 @@ export default function KytShell({
             </AnimatePresence>
           </div>
 
-          <div className="space-y-5">
+          <div className="space-y-5 min-w-0 max-w-full">
             {activeTab === 'feed' && (
             <>
               {/* Mobile/Tablet Prompt Card (Desktop displays this in sidebar) */}
-              <section className="lg:hidden rounded-2xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 p-4 space-y-2.5">
+              <section className="lg:hidden min-w-0 max-w-full rounded-2xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 p-4 space-y-2.5">
                 <div className="flex items-center justify-between font-mono text-[11px] text-zinc-500 uppercase tracking-wider">
                   <span>{cycleLabel}</span>
                   <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
                     <Radio className="w-3 h-3" /> live
                   </span>
                 </div>
-                <p className="text-base font-medium leading-snug text-zinc-900 dark:text-zinc-100">
+                <p className="text-base font-medium leading-snug break-words [overflow-wrap:anywhere] text-zinc-900 dark:text-zinc-100">
                   {promptText}
                 </p>
                 <div className="pt-0.5">
@@ -1047,6 +1054,13 @@ export default function KytShell({
       <ShareModal
         thought={shareThought}
         cycleNumber={initialCycle?.cycle_number ?? 1}
+        promptText={
+          shareThought &&
+          shareThought.frequency === 'daily-prompt' &&
+          thoughts.some((item) => item.id === shareThought.id)
+            ? initialCycle?.prompt ?? null
+            : null
+        }
         onClose={() => setShareThought(null)}
       />
 

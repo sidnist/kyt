@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Clock, EyeOff, Lock, Trophy, X } from 'lucide-react'
+import LogoMark from './LogoMark'
 
 const INFO_ITEMS = [
   {
@@ -71,7 +72,10 @@ export default function InfoModal({
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <img src="/logo.svg" alt="kyt" className="w-7 h-7 rounded-lg" />
+                  <LogoMark
+                    aria-label="kyt"
+                    className="h-5 w-auto shrink-0 text-zinc-950 dark:text-white"
+                  />
                   <span className="font-mono text-[11px] uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
                     key your thoughts
                   </span>
