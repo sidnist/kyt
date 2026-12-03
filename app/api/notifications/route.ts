@@ -2,10 +2,6 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isValidUuid, verifySameOriginRequest } from '@/lib/security'
-import {
-  getUserUnlockStatus,
-  syncSkinUnlockNotifications,
-} from '@/lib/unlocks-server'
 
 export async function GET() {
   const supabase = await createClient()
@@ -15,15 +11,6 @@ export async function GET() {
 
   if (!user) {
     return NextResponse.json({ error: 'Sign in required' }, { status: 401 })
-  }
-
-  try {
-    const { unlockedSurfaces } = await getUserUnlockStatus(user.id)
-    if (unlockedSurfaces.length > 0) {
-      await syncSkinUnlockNotifications(user.id, unlockedSurfaces)
-    }
-  } catch (err) {
-    console.error('[kyt] Skin notification sync error:', err)
   }
 
   const { data, error } = await supabase

@@ -73,17 +73,26 @@ export async function PATCH(request: Request) {
     .eq('user_id', user.id)
     .maybeSingle()
 
-  const { unlockedSurfaces } = await getUserUnlockStatus(user.id)
-  const isAllowedSurface = (val: unknown): val is SurfaceId =>
-    typeof val === 'string' &&
-    (BASE_SURFACES.has(val) || (isRareSurfaceId(val) && unlockedSurfaces.includes(val)))
+  let default_surface: SurfaceId =
+    typeof existing?.default_surface === 'string' &&
+    (BASE_SURFACES.has(existing.default_surface) ||
+      isRareSurfaceId(existing.default_surface))
+      ? (existing.default_surface as SurfaceId)
+      : 'obsidian'
 
-  let default_surface: SurfaceId = isAllowedSurface(existing?.default_surface)
-    ? existing.default_surface
-    : 'obsidian'
-
-  if (isAllowedSurface(body?.default_surface)) {
-    default_surface = body.default_surface
+  const requestedSurface = body?.default_surface
+  if (typeof requestedSurface === 'string') {
+    if (BASE_SURFACES.has(requestedSurface)) {
+      default_surface = requestedSurface as SurfaceId
+    } else if (
+      isRareSurfaceId(requestedSurface) &&
+      requestedSurface !== default_surface
+    ) {
+      const { unlockedSurfaces } = await getUserUnlockStatus(user.id)
+      if (unlockedSurfaces.includes(requestedSurface)) {
+        default_surface = requestedSurface
+      }
+    }
   }
 
   const default_font = ALLOWED_FONTS.has(body?.default_font)

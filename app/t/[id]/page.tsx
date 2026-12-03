@@ -1,6 +1,8 @@
+import { cache } from 'react'
 import Link from 'next/link'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
+import { after } from 'next/server'
 import type { Metadata } from 'next'
 import { ArrowRight, Flame, Heart, MessageCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
@@ -19,6 +21,33 @@ import SharedThoughtCta from '@/components/SharedThoughtCta'
 
 export const dynamic = 'force-dynamic'
 
+const getSharedThought = cache(async (id: string) => {
+  const supabase = await createClient()
+  const { data: thought } = await supabase
+    .from('public_thoughts')
+    .select('id, content, surface, font, echo_count, reply_count, created_at')
+    .eq('id', id)
+    .maybeSingle()
+
+  if (thought) {
+    return { thought, isSoftDeleted: false }
+  }
+
+  // Only hit the base thoughts table when public_thoughts returns null
+  // to distinguish a user soft-delete (404) from a midnight wipe.
+  const admin = createAdminClient()
+  const { data: statusRow } = await admin
+    .from('thoughts')
+    .select('deleted_at')
+    .eq('id', id)
+    .maybeSingle()
+
+  return {
+    thought: null,
+    isSoftDeleted: Boolean(statusRow?.deleted_at),
+  }
+})
+
 export async function generateMetadata({
   params,
 }: {
@@ -27,44 +56,31 @@ export async function generateMetadata({
   const { id } = await params
   if (!isValidUuid(id)) {
     return {
-      title: 'Not found — kyt',
+      title: 'Not found - kyt',
       description: 'Everything on kyt vanishes every 24 hours. Join the current cycle.',
     }
   }
 
-  const supabase = await createClient()
-  const admin = createAdminClient()
-  const [{ data: thought }, { data: statusRow }] = await Promise.all([
-    supabase
-      .from('public_thoughts')
-      .select('content')
-      .eq('id', id)
-      .maybeSingle(),
-    admin
-      .from('thoughts')
-      .select('deleted_at')
-      .eq('id', id)
-      .maybeSingle(),
-  ])
+  const { thought, isSoftDeleted } = await getSharedThought(id)
 
-  if (statusRow?.deleted_at) {
+  if (isSoftDeleted) {
     return {
-      title: 'Not found — kyt',
+      title: 'Not found - kyt',
       description: 'Everything on kyt vanishes every 24 hours. Join the current cycle.',
     }
   }
 
   if (!thought) {
     return {
-      title: 'Thought wiped — kyt',
+      title: 'Thought wiped - kyt',
       description: 'Everything on kyt vanishes every 24 hours. Join the current cycle.',
     }
   }
 
   const snippet = stripInlineFormat(thought.content).slice(0, 120)
   return {
-    title: `"${snippet}" — kyt`,
-    description: 'Anonymous thought. Vanishes at 00:00 UTC — key yours before the wipe.',
+    title: `"${snippet}" - kyt`,
+    description: 'Anonymous thought. Vanishes at 00:00 UTC. Key yours before the wipe.',
   }
 }
 
@@ -80,10 +96,13 @@ export default async function SharedThoughtPage({
     notFound()
   }
 
-  const [resolvedSearchParams, reqHeaders] = await Promise.all([
-    searchParams,
-    headers(),
-  ])
+  const [resolvedSearchParams, reqHeaders, { thought, isSoftDeleted }] =
+    await Promise.all([searchParams, headers(), getSharedThought(id)])
+
+  if (isSoftDeleted) {
+    notFound()
+  }
+
   const rawRef = Array.isArray(resolvedSearchParams.ref)
     ? resolvedSearchParams.ref[0]
     : resolvedSearchParams.ref
@@ -97,40 +116,24 @@ export default async function SharedThoughtPage({
     reqHeaders.get('purpose') === 'prefetch' ||
     Boolean(reqHeaders.get('next-router-prefetch'))
 
-  const supabase = await createClient()
-  const admin = createAdminClient()
-
-  const [{ data: thought }, { data: statusRow }] = await Promise.all([
-    supabase
-      .from('public_thoughts')
-      .select('id, content, surface, font, echo_count, reply_count, created_at')
-      .eq('id', id)
-      .maybeSingle(),
-    admin
-      .from('thoughts')
-      .select('deleted_at')
-      .eq('id', id)
-      .maybeSingle(),
-  ])
-
-  if (statusRow?.deleted_at) {
-    notFound()
-  }
-
   if (thought && !isPrefetch && !isPreviewBot(userAgent)) {
-    try {
-      const { error: viewError } = await admin.from('link_clicks').insert({
-        thought_id: thought.id,
-        ref: refSource,
-        referrer_domain: referrerDomain,
-        event_type: 'view',
-      })
-      if (viewError) {
-        console.error('[kyt] Track link view error:', viewError)
+    const thoughtId = thought.id
+    after(async () => {
+      try {
+        const admin = createAdminClient()
+        const { error: viewError } = await admin.from('link_clicks').insert({
+          thought_id: thoughtId,
+          ref: refSource,
+          referrer_domain: referrerDomain,
+          event_type: 'view',
+        })
+        if (viewError) {
+          console.error('[kyt] Track link view error:', viewError)
+        }
+      } catch (err) {
+        console.error('[kyt] Track link view exception:', err)
       }
-    } catch (err) {
-      console.error('[kyt] Track link view exception:', err)
-    }
+    })
   }
 
   if (!thought) {

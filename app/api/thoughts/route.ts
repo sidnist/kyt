@@ -210,15 +210,14 @@ export async function POST(request: Request) {
     )
   }
 
-  // Record first_post_created strictly server-side when this is the user's very first non-deleted thought
+  // Record first_post_created strictly server-side when this is the user's very first thought ever
   try {
-    const { count: nonDeletedCount } = await admin
+    const { count: totalUserThoughts } = await admin
       .from('thoughts')
       .select('id', { count: 'exact', head: true })
       .eq('author_id', user.id)
-      .is('deleted_at', null)
 
-    if (nonDeletedCount === 1) {
+    if (totalUserThoughts === 1) {
       const { error: metricError } = await admin.rpc('increment_daily_metric', {
         p_event_name: 'first_post_created',
       })

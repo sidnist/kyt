@@ -48,6 +48,7 @@ import type {
 import SignInModal from './SignInModal'
 import InfoModal from './InfoModal'
 import LogoMark from './LogoMark'
+import CycleCountdown from './CycleCountdown'
 import ComposerDrawer from './ComposerDrawer'
 import ThoughtCard from './ThoughtCard'
 import MasonryColumns, { estimateThoughtHeight } from './MasonryColumns'
@@ -59,19 +60,7 @@ import ActivityDrawer from './ActivityDrawer'
 import SettingsDrawer from './SettingsDrawer'
 
 const INTRO_SEEN_KEY = 'kyt-intro-seen'
-
-function getRemainingMs(endsAt?: string) {
-  if (!endsAt) return null
-  return Math.max(0, new Date(endsAt).getTime() - Date.now())
-}
-
-function formatCountdown(ms: number | null) {
-  if (ms === null) return '--:--:--'
-  const h = String(Math.floor(ms / 3_600_000)).padStart(2, '0')
-  const m = String(Math.floor((ms % 3_600_000) / 60_000)).padStart(2, '0')
-  const s = String(Math.floor((ms % 60_000) / 1000)).padStart(2, '0')
-  return `${h}:${m}:${s}`
-}
+const VAULT_REFRESH_COOLDOWN_MS = 5 * 60_000
 
 export default function KytShell({
   initialCycle,
@@ -125,8 +114,8 @@ export default function KytShell({
   const [shareThought, setShareThought] = useState<PublicThought | null>(null)
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
   const [reportedIds, setReportedIds] = useState<Record<string, true>>({})
-  const [remainingMs, setRemainingMs] = useState<number | null>(null)
   const wipeRefreshed = useRef(false)
+  const lastVaultRefreshAtRef = useRef<number>(0)
 
   useEffect(() => {
     setThoughts(initialThoughts)
@@ -154,18 +143,13 @@ export default function KytShell({
 
   useEffect(() => {
     wipeRefreshed.current = false
-    const tick = () => {
-      const ms = getRemainingMs(initialCycle?.ends_at)
-      setRemainingMs(ms)
-      if (ms === 0 && !wipeRefreshed.current) {
-        wipeRefreshed.current = true
-        setTimeout(() => router.refresh(), 3000)
-      }
-    }
-    tick()
-    const timer = setInterval(tick, 1000)
-    return () => clearInterval(timer)
-  }, [initialCycle?.ends_at, router])
+  }, [initialCycle?.ends_at])
+
+  const handleCycleWipe = useCallback(() => {
+    if (wipeRefreshed.current) return
+    wipeRefreshed.current = true
+    setTimeout(() => router.refresh(), 3000)
+  }, [router])
 
   const hasOpenOverlay =
     showComposer ||
@@ -203,7 +187,11 @@ export default function KytShell({
     }
     setActiveTab(nextTab)
     if (nextTab === 'vault') {
-      router.refresh()
+      const now = Date.now()
+      if (now - lastVaultRefreshAtRef.current >= VAULT_REFRESH_COOLDOWN_MS) {
+        lastVaultRefreshAtRef.current = now
+        router.refresh()
+      }
     }
   }
 
@@ -318,7 +306,6 @@ export default function KytShell({
     setShowAuth(true)
   }
 
-  const isFinalHour = remainingMs !== null && remainingMs > 0 && remainingMs <= 3_600_000
   const unreadCount = useMemo(
     () => activity.filter((item) => !item.is_read).length,
     [activity]
@@ -532,16 +519,11 @@ export default function KytShell({
               aria-label="kyt"
               className="h-6 w-auto shrink-0 text-zinc-950 dark:text-white"
             />
-            <span
-              className={`text-[11px] font-mono px-2.5 py-1 rounded-full border ${
-                isFinalHour
-                  ? 'bg-amber-500/15 border-amber-600/35 text-amber-900 dark:bg-amber-500/15 dark:border-amber-500/40 dark:text-amber-300'
-                  : 'bg-white border-stone-200 text-zinc-600 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-400'
-              }`}
-            >
-              {isFinalHour ? 'FINAL HR ' : 'WIPE '}
-              {formatCountdown(remainingMs)}
-            </span>
+            <CycleCountdown
+              endsAt={initialCycle?.ends_at}
+              onWipe={handleCycleWipe}
+              className="px-2.5 py-1"
+            />
           </div>
 
           {/* Primary CTA */}
@@ -711,16 +693,11 @@ export default function KytShell({
               aria-label="kyt"
               className="h-5 w-auto shrink-0 text-zinc-950 dark:text-white"
             />
-            <span
-              className={`text-[11px] font-mono px-2 py-0.5 rounded-full border whitespace-nowrap ${
-                isFinalHour
-                  ? 'bg-amber-500/15 border-amber-600/35 text-amber-900 dark:bg-amber-500/15 dark:border-amber-500/40 dark:text-amber-300'
-                  : 'bg-white border-stone-200 text-zinc-600 dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-400'
-              }`}
-            >
-              {isFinalHour ? 'FINAL HR ' : 'WIPE '}
-              {formatCountdown(remainingMs)}
-            </span>
+            <CycleCountdown
+              endsAt={initialCycle?.ends_at}
+              onWipe={handleCycleWipe}
+              className="px-2 py-0.5 whitespace-nowrap"
+            />
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">

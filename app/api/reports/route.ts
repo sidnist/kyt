@@ -61,6 +61,15 @@ export async function POST(request: Request) {
   const { error } = await supabase.rpc('report_content', rpcPayload)
 
   if (error) {
+    if (error.message?.includes('Report limit reached')) {
+      return NextResponse.json(
+        { error: 'Too many reports submitted. Please wait before trying again.' },
+        { status: 429 }
+      )
+    }
+    if (error.message?.includes('Authentication required')) {
+      return NextResponse.json({ error: 'Sign in required.' }, { status: 401 })
+    }
     console.error('[kyt] Report content error:', error)
     return NextResponse.json(
       { error: 'Could not submit report. Please try again.' },

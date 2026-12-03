@@ -40,10 +40,69 @@ type AtomicReplyResult = {
 export async function GET(request: Request) {
   const thoughtId = new URL(request.url).searchParams.get('thoughtId')
   if (!isValidUuid(thoughtId)) {
-    return NextResponse.json({ error: 'Invalid thoughtId' }, { status: 400 })
+    return NextResponse.json({ error: 'Invalid thoughtId', replies: [] }, { status: 400 })
   }
 
   const supabase = await createClient()
+  const admin = createAdminClient()
+
+  const [{ data: thought, error: thoughtError }, { data: authData }] = await Promise.all([
+    admin
+      .from('thoughts')
+      .select('id, author_id, is_live, is_hidden, deleted_at')
+      .eq('id', thoughtId)
+      .maybeSingle(),
+    supabase.auth.getUser(),
+  ])
+
+  if (thoughtError) {
+    console.error('[kyt] Load parent thought error:', thoughtError)
+    return NextResponse.json({ error: 'Could not load replies.' }, { status: 500 })
+  }
+
+  const viewerId = authData.user?.id ?? null
+  const isAuthor = Boolean(viewerId && thought?.author_id === viewerId)
+
+  // Return the same 404 for missing, soft-deleted, hidden, or non-live (non-author) thoughts
+  // so soft-deleted vs. hard-deleted state is never leaked.
+  if (
+    !thought ||
+    thought.deleted_at !== null ||
+    thought.is_hidden ||
+    (!thought.is_live && !isAuthor)
+  ) {
+    return NextResponse.json(
+      { error: 'This thought is no longer available.', replies: [] },
+      { status: 404, headers: { 'Cache-Control': 'no-store' } }
+    )
+  }
+
+  if (!isAuthor) {
+    const [{ data: authorFlag }, { data: blockMatch }] = await Promise.all([
+      admin
+        .from('user_flags')
+        .select('is_shadowbanned')
+        .eq('user_id', thought.author_id)
+        .eq('is_shadowbanned', true)
+        .maybeSingle(),
+      viewerId
+        ? admin
+            .from('blocks')
+            .select('block_token')
+            .eq('blocker_id', viewerId)
+            .eq('blocked_author_id', thought.author_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ])
+
+    if (authorFlag?.is_shadowbanned || blockMatch) {
+      return NextResponse.json(
+        { error: 'This thought is no longer available.', replies: [] },
+        { status: 404, headers: { 'Cache-Control': 'no-store' } }
+      )
+    }
+  }
+
   const { data, error } = await supabase
     .from('public_replies')
     .select('id, thought_id, alias, content, created_at, is_mine')

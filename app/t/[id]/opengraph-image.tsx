@@ -42,23 +42,24 @@ export default async function OgImage({
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
   )
-  const admin = createAdminClient()
 
-  const [{ data: thought }, { data: statusRow }] = await Promise.all([
-    supabase
-      .from('public_thoughts')
-      .select('content, surface, echo_count, reply_count')
-      .eq('id', id)
-      .maybeSingle(),
-    admin
+  const { data: thought } = await supabase
+    .from('public_thoughts')
+    .select('content, surface, echo_count, reply_count')
+    .eq('id', id)
+    .maybeSingle()
+
+  if (!thought) {
+    const admin = createAdminClient()
+    const { data: statusRow } = await admin
       .from('thoughts')
       .select('deleted_at')
       .eq('id', id)
-      .maybeSingle(),
-  ])
+      .maybeSingle()
 
-  if (statusRow?.deleted_at) {
-    notFound()
+    if (statusRow?.deleted_at) {
+      notFound()
+    }
   }
 
   const theme =

@@ -6,7 +6,7 @@ import type { FeedFilter } from '@/lib/frequencies'
 import type { PublicThought } from '@/lib/types'
 
 export const RELOAD_PROMPT_CONFIG = {
-  pollIntervalMs: 60_000,
+  pollIntervalMs: 90_000,
   minCheckGapMs: 30_000,
   tabReturnThresholdMs: 45_000,
   scrollCheckMinPx: 2000,
@@ -15,6 +15,7 @@ export const RELOAD_PROMPT_CONFIG = {
   bottomProximityPx: 450,
   staleAfterMs: 240_000,
   pollLimit: 100,
+  emptyPollLimit: 20,
 } as const
 
 export function getMinNewThoughtsThreshold(totalLiveThoughts: number): number {
@@ -123,46 +124,43 @@ export function useFeedUpdates({
     lastCheckedAtRef.current = Date.now()
 
     try {
+      const currentThoughts = thoughtsRef.current
+      let newestLoadedCreatedAt: string | null = null
+      let newestLoadedMs = -Infinity
+
+      for (const t of currentThoughts) {
+        if (t.id.startsWith('dev-mock-')) continue
+        const ms = new Date(t.created_at).getTime()
+        if (!Number.isNaN(ms) && ms > newestLoadedMs) {
+          newestLoadedMs = ms
+          newestLoadedCreatedAt = t.created_at
+        }
+      }
+
       const supabase = createClient()
-      const { data, error } = await supabase
+      const baseQuery = supabase
         .from('public_thoughts')
         .select('id, frequency, created_at')
-        .order('created_at', { ascending: false })
-        .limit(RELOAD_PROMPT_CONFIG.pollLimit)
+
+      const { data, error } = newestLoadedCreatedAt
+        ? await baseQuery
+            .gt('created_at', newestLoadedCreatedAt)
+            .order('created_at', { ascending: false })
+            .limit(RELOAD_PROMPT_CONFIG.pollLimit)
+        : await baseQuery
+            .order('created_at', { ascending: false })
+            .limit(RELOAD_PROMPT_CONFIG.emptyPollLimit)
 
       if (error || !Array.isArray(data)) return
 
-      const currentThoughts = thoughtsRef.current
       const knownIds = new Set<string>(currentThoughts.map((t) => t.id))
       for (const id of localTouchedIdsRef.current) {
         knownIds.add(id)
       }
 
-      // Ignore rows older than the oldest currently loaded thought so older posts
-      // beyond the initial page cap are never miscounted as new (even after local deletes/blocks).
-      let oldestLoadedMs = 0
-      if (currentThoughts.length > 0) {
-        let minMs = Infinity
-        for (const t of currentThoughts) {
-          const ms = new Date(t.created_at).getTime()
-          if (!Number.isNaN(ms) && ms < minMs) {
-            minMs = ms
-          }
-        }
-        if (Number.isFinite(minMs)) {
-          oldestLoadedMs = minMs
-        }
-      }
-
       const fresh: PendingThought[] = []
       for (const row of data) {
         if (typeof row.id !== 'string' || knownIds.has(row.id)) continue
-        if (oldestLoadedMs > 0 && typeof row.created_at === 'string') {
-          const createdMs = new Date(row.created_at).getTime()
-          if (!Number.isNaN(createdMs) && createdMs <= oldestLoadedMs) {
-            continue
-          }
-        }
         fresh.push({
           id: row.id,
           frequency: typeof row.frequency === 'string' ? row.frequency : 'daily-prompt',

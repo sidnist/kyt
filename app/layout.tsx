@@ -16,9 +16,14 @@ const instrument = Instrument_Serif({
   weight: '400',
   style: ['normal', 'italic'],
   subsets: ['latin'],
+  preload: false,
   variable: '--font-instrument',
 })
-const oswald = Oswald({ subsets: ['latin'], variable: '--font-oswald' })
+const oswald = Oswald({
+  subsets: ['latin'],
+  preload: false,
+  variable: '--font-oswald',
+})
 
 export const metadata: Metadata = {
   title: 'kyt — key your thoughts',

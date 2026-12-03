@@ -9,12 +9,45 @@ import {
   normalizeRef,
 } from '@/lib/tracking'
 
+const MAX_TRACK_BODY_BYTES = 2048
+
 export async function POST(request: Request) {
   const originError = verifySameOriginRequest(request)
   if (originError) return originError
 
-  const body = await request.json().catch(() => null)
-  if (!body || typeof body !== 'object') {
+  const secFetchSite = request.headers.get('sec-fetch-site')?.toLowerCase()
+  if (secFetchSite && secFetchSite !== 'same-origin') {
+    return NextResponse.json({ error: 'Forbidden request site.' }, { status: 403 })
+  }
+
+  const contentLengthHeader = request.headers.get('content-length')
+  if (contentLengthHeader) {
+    const declaredLength = Number(contentLengthHeader)
+    if (Number.isFinite(declaredLength) && declaredLength > MAX_TRACK_BODY_BYTES) {
+      return NextResponse.json({ error: 'Payload too large.' }, { status: 413 })
+    }
+  }
+
+  const rawBody = await request.text().catch(() => null)
+  if (rawBody === null) {
+    return NextResponse.json({ error: 'Invalid tracking payload.' }, { status: 400 })
+  }
+
+  if (Buffer.byteLength(rawBody, 'utf8') > MAX_TRACK_BODY_BYTES) {
+    return NextResponse.json({ error: 'Payload too large.' }, { status: 413 })
+  }
+
+  let body: Record<string, unknown> | null = null
+  try {
+    const parsed: unknown = JSON.parse(rawBody)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      body = parsed as Record<string, unknown>
+    }
+  } catch {
+    body = null
+  }
+
+  if (!body) {
     return NextResponse.json({ error: 'Invalid tracking payload.' }, { status: 400 })
   }
 
