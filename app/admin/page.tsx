@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { requireAdmin } from '@/lib/admin'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -14,6 +15,11 @@ import AdminConsole, {
 } from '@/components/AdminConsole'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata: Metadata = {
+  title: 'Admin - kyt',
+  robots: { index: false, follow: false },
+}
 
 type RawReportRow = {
   id: string

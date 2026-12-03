@@ -19,6 +19,33 @@ import type {
 
 export const dynamic = 'force-dynamic'
 
+const JSON_LD = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      name: 'kyt',
+      alternateName: ['kyt.today', 'Key Your Thoughts'],
+      url: 'https://kyt.today',
+    },
+    {
+      '@type': 'WebApplication',
+      name: 'kyt',
+      alternateName: 'Key Your Thoughts',
+      url: 'https://kyt.today',
+      applicationCategory: 'SocialNetworkingApplication',
+      operatingSystem: 'Any',
+      description:
+        'Anonymous daily text board where every live post vanishes at 00:00 UTC.',
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+      },
+    },
+  ],
+}
+
 export default async function HomePage({
   searchParams,
 }: {
@@ -181,19 +208,30 @@ export default async function HomePage({
   }
 
   return (
-    <KytShell
-      initialCycle={cycle}
-      initialThoughts={initialThoughts}
-      initialVault={vaultThoughts}
-      initialSurvivors={(survivors ?? []) as Survivor[]}
-      initialRemainingInCycle={initialRemainingInCycle}
-      initialSettings={initialSettings}
-      initialActivity={initialActivity}
-      unlockStatus={unlockStatus}
-      userEmail={user?.email ?? null}
-      isSignedIn={Boolean(user)}
-      isAdmin={isAdmin}
-      initialMockReload={initialMockReload}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(JSON_LD).replace(/</g, '\\u003c'),
+        }}
+      />
+      <h1 className="sr-only">
+        kyt - Key Your Thoughts, an anonymous 24-hour text board
+      </h1>
+      <KytShell
+        initialCycle={cycle}
+        initialThoughts={initialThoughts}
+        initialVault={vaultThoughts}
+        initialSurvivors={(survivors ?? []) as Survivor[]}
+        initialRemainingInCycle={initialRemainingInCycle}
+        initialSettings={initialSettings}
+        initialActivity={initialActivity}
+        unlockStatus={unlockStatus}
+        userEmail={user?.email ?? null}
+        isSignedIn={Boolean(user)}
+        isAdmin={isAdmin}
+        initialMockReload={initialMockReload}
+      />
+    </>
   )
 }

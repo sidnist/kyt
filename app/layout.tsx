@@ -26,8 +26,35 @@ const oswald = Oswald({
 })
 
 export const metadata: Metadata = {
-  title: 'kyt - key your thoughts',
-  description: 'Anonymous text board. Everything wipes every 24 hours.',
+  metadataBase: new URL('https://kyt.today'),
+  title: 'kyt - Key Your Thoughts',
+  description:
+    'kyt (key your thoughts) is an anonymous daily text board where every thought vanishes at 00:00 UTC. Share thoughts, echo posts, and join anonymous threads.',
+  applicationName: 'kyt',
+  keywords: [
+    'kyt',
+    'kyt.today',
+    'key your thoughts',
+    'anonymous text board',
+    'ephemeral social board',
+    '24 hour anonymous board',
+    'daily prompt board',
+  ],
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    type: 'website',
+    url: 'https://kyt.today',
+    siteName: 'kyt',
+    title: 'kyt - Key Your Thoughts',
+    description: 'Anonymous daily text board. Everything vanishes at 00:00 UTC.',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'kyt - Key Your Thoughts',
+    description: 'Anonymous daily text board. Everything vanishes at 00:00 UTC.',
+  },
   manifest: '/manifest.webmanifest',
   icons: {
     apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],

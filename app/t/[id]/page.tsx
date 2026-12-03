@@ -58,6 +58,7 @@ export async function generateMetadata({
     return {
       title: 'Not found - kyt',
       description: 'Everything on kyt vanishes every 24 hours. Join the current cycle.',
+      robots: { index: false, follow: true },
     }
   }
 
@@ -67,6 +68,7 @@ export async function generateMetadata({
     return {
       title: 'Not found - kyt',
       description: 'Everything on kyt vanishes every 24 hours. Join the current cycle.',
+      robots: { index: false, follow: true },
     }
   }
 
@@ -74,6 +76,7 @@ export async function generateMetadata({
     return {
       title: 'Thought wiped - kyt',
       description: 'Everything on kyt vanishes every 24 hours. Join the current cycle.',
+      robots: { index: false, follow: true },
     }
   }
 
@@ -81,6 +84,7 @@ export async function generateMetadata({
   return {
     title: `"${snippet}" - kyt`,
     description: 'Anonymous thought. Vanishes at 00:00 UTC. Key yours before the wipe.',
+    robots: { index: false, follow: true },
   }
 }
 

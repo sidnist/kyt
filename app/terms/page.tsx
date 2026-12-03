@@ -4,8 +4,11 @@ import { ArrowLeft } from 'lucide-react'
 import LogoMark from '@/components/LogoMark'
 
 export const metadata: Metadata = {
-  title: 'Terms of Service — kyt',
+  title: 'Terms of Service - kyt',
   description: 'Terms of Service for kyt (kyt.today).',
+  alternates: {
+    canonical: '/terms',
+  },
 }
 
 const PROHIBITED_ACTIVITIES = [
@@ -63,12 +66,20 @@ export default function TermsPage() {
             back to kyt
           </span>
         </Link>
-        <Link
-          href="/privacy"
-          className="font-mono text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 transition"
-        >
-          privacy policy
-        </Link>
+        <div className="flex items-center gap-4 font-mono text-xs text-zinc-500">
+          <Link
+            href="/about"
+            className="hover:text-zinc-900 dark:hover:text-zinc-200 transition"
+          >
+            about
+          </Link>
+          <Link
+            href="/privacy"
+            className="hover:text-zinc-900 dark:hover:text-zinc-200 transition"
+          >
+            privacy policy
+          </Link>
+        </div>
       </header>
 
       <article className="space-y-8 text-sm leading-relaxed">

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
@@ -711,14 +712,18 @@ export default function KytShell({
 
           <footer className="mt-4 pt-3 border-t border-stone-200/90 dark:border-zinc-900/80 flex items-center justify-between font-mono text-[10px] text-zinc-500 dark:text-zinc-600">
             <span>© {new Date().getFullYear()} kyt</span>
-            <div className="flex items-center gap-2">
-              <a href="/privacy" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
-                privacy
-              </a>
+            <div className="flex items-center gap-1.5">
+              <Link href="/about" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
+                about
+              </Link>
               <span>·</span>
-              <a href="/terms" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
+              <Link href="/privacy" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
+                privacy
+              </Link>
+              <span>·</span>
+              <Link href="/terms" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
                 terms
-              </a>
+              </Link>
               <div className="flex items-center gap-1 ml-0.5">
                 <button
                   type="button"
@@ -1052,16 +1057,20 @@ export default function KytShell({
             />
           )}
 
-          <footer className="lg:hidden pt-6 pb-2 flex items-center justify-center gap-3 font-mono text-[10px] text-zinc-500 dark:text-zinc-600">
+          <footer className="lg:hidden pt-6 pb-2 flex items-center justify-center gap-2.5 font-mono text-[10px] text-zinc-500 dark:text-zinc-600">
             <span>© {new Date().getFullYear()} kyt</span>
             <span>·</span>
-            <a href="/privacy" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
-              privacy
-            </a>
+            <Link href="/about" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
+              about
+            </Link>
             <span>·</span>
-            <a href="/terms" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
+            <Link href="/privacy" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
+              privacy
+            </Link>
+            <span>·</span>
+            <Link href="/terms" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
               terms
-            </a>
+            </Link>
           </footer>
           </div>
         </main>

@@ -4,8 +4,11 @@ import { ArrowLeft } from 'lucide-react'
 import LogoMark from '@/components/LogoMark'
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy — kyt',
+  title: 'Privacy Policy - kyt',
   description: 'Privacy Notice for kyt (kyt.today).',
+  alternates: {
+    canonical: '/privacy',
+  },
 }
 
 const US_CATEGORIES = [
@@ -91,12 +94,20 @@ export default function PrivacyPage() {
             back to kyt
           </span>
         </Link>
-        <Link
-          href="/terms"
-          className="font-mono text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200 transition"
-        >
-          terms of service
-        </Link>
+        <div className="flex items-center gap-4 font-mono text-xs text-zinc-500">
+          <Link
+            href="/about"
+            className="hover:text-zinc-900 dark:hover:text-zinc-200 transition"
+          >
+            about
+          </Link>
+          <Link
+            href="/terms"
+            className="hover:text-zinc-900 dark:hover:text-zinc-200 transition"
+          >
+            terms of service
+          </Link>
+        </div>
       </header>
 
       <article className="space-y-8 text-sm leading-relaxed">
