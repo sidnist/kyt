@@ -2,13 +2,15 @@ import type { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'kyt — key your thoughts',
+    id: '/',
+    name: 'kyt - key your thoughts',
     short_name: 'kyt',
     description: 'key a thought - wipes every 24 hours',
     start_url: '/',
     display: 'standalone',
     background_color: '#09090B',
     theme_color: '#09090B',
+    prefer_related_applications: false,
     icons: [
       {
         src: '/icon-192.png',

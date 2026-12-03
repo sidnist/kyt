@@ -26,8 +26,12 @@ const oswald = Oswald({
 })
 
 export const metadata: Metadata = {
-  title: 'kyt — key your thoughts',
+  title: 'kyt - key your thoughts',
   description: 'Anonymous text board. Everything wipes every 24 hours.',
+  manifest: '/manifest.webmanifest',
+  icons: {
+    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',

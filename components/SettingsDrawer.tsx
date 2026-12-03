@@ -12,6 +12,7 @@ import {
   LogOut,
   Moon,
   Settings,
+  Smartphone,
   Sun,
   Trash2,
   Trophy,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react'
 import { FONTS, type FontId, type SurfaceId } from '@/lib/surfaces'
 import { useTheme } from '@/lib/theme'
+import type { InstallPlatformMode } from '@/lib/useInstallPrompt'
 import {
   RARE_SKINS,
   getAvailableSurfaces,
@@ -39,6 +41,9 @@ export default function SettingsDrawer({
   userEmail,
   settings,
   unlockStatus,
+  canShowInstall = false,
+  installPlatformMode = 'none',
+  onInstallAction,
   onClose,
   onSettingsChange,
   onSignOut,
@@ -49,6 +54,9 @@ export default function SettingsDrawer({
   userEmail: string | null
   settings: UserSettings
   unlockStatus: UnlockStatus
+  canShowInstall?: boolean
+  installPlatformMode?: InstallPlatformMode
+  onInstallAction?: () => void
   onClose: () => void
   onSettingsChange: (next: UserSettings) => void
   onSignOut: () => void
@@ -445,6 +453,34 @@ export default function SettingsDrawer({
                   {settings.sound_on ? 'on' : 'off'}
                 </button>
               </section>
+
+              {/* Mobile PWA Install Row */}
+              {canShowInstall && onInstallAction && (
+                <section className="md:hidden flex items-center justify-between gap-3 rounded-2xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 px-4 py-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Smartphone className="w-4 h-4 text-zinc-700 dark:text-zinc-300 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                        {installPlatformMode === 'android-native'
+                          ? 'Install kyt app'
+                          : 'Add to Home Screen'}
+                      </p>
+                      <p className="font-mono text-[10px] text-zinc-500 truncate">
+                        {installPlatformMode === 'android-native'
+                          ? 'One-tap full-screen shortcut'
+                          : 'Quick guide for Apple devices'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onInstallAction}
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-[11px] font-semibold transition cursor-pointer"
+                  >
+                    {installPlatformMode === 'android-native' ? 'install' : 'how to add'}
+                  </button>
+                </section>
+              )}
 
               {/* Vault Export */}
               <section className="flex items-center justify-between rounded-2xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 px-4 py-3">

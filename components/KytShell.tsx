@@ -29,6 +29,7 @@ import {
   trackEvent,
 } from '@/lib/tracking'
 import { useFeedUpdates, type FeedReloadPillMode } from '@/lib/useFeedUpdates'
+import { useInstallPrompt } from '@/lib/useInstallPrompt'
 import {
   FEED_FILTERS,
   FREQUENCY_MAP,
@@ -56,6 +57,7 @@ import ReplyDrawer from './ReplyDrawer'
 import VaultView from './VaultView'
 import ShareModal from './ShareModal'
 import ReportModal, { type ReportTarget } from './ReportModal'
+import InstallPromptBanner, { IosInstallSheet } from './InstallPromptBanner'
 import ActivityDrawer from './ActivityDrawer'
 import SettingsDrawer from './SettingsDrawer'
 
@@ -114,8 +116,13 @@ export default function KytShell({
   const [shareThought, setShareThought] = useState<PublicThought | null>(null)
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
   const [reportedIds, setReportedIds] = useState<Record<string, true>>({})
+  const [introCompleted, setIntroCompleted] = useState(false)
+  const [hasWaitedForInstall, setHasWaitedForInstall] = useState(false)
+  const [justPostedThought, setJustPostedThought] = useState(false)
+  const [showIosInstallGuide, setShowIosInstallGuide] = useState(false)
   const wipeRefreshed = useRef(false)
   const lastVaultRefreshAtRef = useRef<number>(0)
+  const installPrompt = useInstallPrompt()
 
   useEffect(() => {
     setThoughts(initialThoughts)
@@ -156,6 +163,7 @@ export default function KytShell({
     showSettings ||
     showActivity ||
     showInfo ||
+    showIosInstallGuide ||
     Boolean(activeThread) ||
     Boolean(shareThought) ||
     Boolean(reportTarget) ||
@@ -180,6 +188,39 @@ export default function KytShell({
   const visiblePillMode: FeedReloadPillMode = isRefreshingFeed
     ? (reloadingFromMode ?? pillMode ?? 'stale')
     : pillMode
+
+  useEffect(() => {
+    const checkTimer = setTimeout(() => {
+      try {
+        if (isSignedIn || localStorage.getItem(INTRO_SEEN_KEY) === '1') {
+          setIntroCompleted(true)
+        }
+      } catch {
+        if (isSignedIn) setIntroCompleted(true)
+      }
+    }, 0)
+
+    const waitTimer = setTimeout(() => {
+      setHasWaitedForInstall(true)
+    }, 15_000)
+
+    return () => {
+      clearTimeout(checkTimer)
+      clearTimeout(waitTimer)
+    }
+  }, [isSignedIn])
+
+  const installTimingReady =
+    installPrompt.platformMode === 'android-native' ||
+    hasWaitedForInstall ||
+    justPostedThought
+
+  const showInstallBanner =
+    installPrompt.canAutoShow &&
+    introCompleted &&
+    installTimingReady &&
+    !hasOpenOverlay &&
+    !visiblePillMode
 
   function handleSwitchTab(nextTab: 'feed' | 'vault') {
     if (nextTab !== activeTab) {
@@ -292,6 +333,7 @@ export default function KytShell({
 
   function handleCloseInfo() {
     markIntroSeen()
+    setIntroCompleted(true)
     setShowInfo(false)
   }
 
@@ -302,8 +344,25 @@ export default function KytShell({
 
   function handleInfoSignIn() {
     markIntroSeen()
+    setIntroCompleted(true)
     setShowInfo(false)
     setShowAuth(true)
+  }
+
+  function handleNativeInstall() {
+    void installPrompt.triggerNativeInstall()
+  }
+
+  function handleSettingsInstall() {
+    setShowSettings(false)
+    if (installPrompt.platformMode === 'android-native') {
+      void installPrompt.triggerNativeInstall()
+    } else if (
+      installPrompt.platformMode === 'ios-safari' ||
+      installPrompt.platformMode === 'ios-inapp'
+    ) {
+      setShowIosInstallGuide(true)
+    }
   }
 
   const unreadCount = useMemo(
@@ -445,6 +504,8 @@ export default function KytShell({
     newNotifications?: ActivityItem[]
   ) {
     markLocalThoughtId(newThought.id)
+    setJustPostedThought(true)
+    setIntroCompleted(true)
     setThoughts((prev) => [newThought, ...prev])
     setVaultThoughts((prev) => [
       {
@@ -1125,11 +1186,32 @@ export default function KytShell({
         }
       />
 
+      <InstallPromptBanner
+        visible={showInstallBanner}
+        platformMode={installPrompt.platformMode}
+        onInstall={handleNativeInstall}
+        onOpenIosGuide={() => setShowIosInstallGuide(true)}
+        onDismiss={installPrompt.dismiss}
+      />
+
+      <IosInstallSheet
+        open={showIosInstallGuide}
+        mode={installPrompt.platformMode === 'ios-inapp' ? 'ios-inapp' : 'ios-safari'}
+        onClose={() => setShowIosInstallGuide(false)}
+        onGotIt={() => {
+          setShowIosInstallGuide(false)
+          installPrompt.dismiss()
+        }}
+      />
+
       <SettingsDrawer
         open={showSettings}
         userEmail={userEmail}
         settings={settings}
         unlockStatus={currentUnlocks}
+        canShowInstall={installPrompt.canShowInSettings}
+        installPlatformMode={installPrompt.platformMode}
+        onInstallAction={handleSettingsInstall}
         onClose={() => setShowSettings(false)}
         onSettingsChange={setSettings}
         onSignOut={handleSignOut}
