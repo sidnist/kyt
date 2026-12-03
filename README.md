@@ -40,7 +40,7 @@ Every 24 hours is a single **Cycle** anchored by one shared daily prompt. Anyone
 2. **Key a Thought** — Write up to 280 characters, pick a frequency, style your card with tactile surfaces and typography voices (with optional synthesized keystroke audio), and post anonymously.
 3. **Echoes & Anonymous Threads** — Resonate with thoughts via **Echoes** or open a reply thread where participants receive deterministic per-thread aliases (`OP`, `#01`, `#02`, …).
 4. **The Cycle Survivor** — When the clock hits `00:00 UTC`, every live post vanishes from the public feed—except the single highest-echoed thought, which is immortalized forever in the **Survivors** archive.
-5. **Private Vault & Story Cards** — Your own thoughts stay archived privately in **My Vault** (exportable anytime as JSON), and any live thought can be shared via a `9:16` rendered Story PNG or a `/t/[id]` permalink with dynamic Open Graph cards.
+5. **Private Vault & Story Cards** — Your own thoughts stay archived privately in **My Vault** (exportable anytime as JSON), and any live thought can be shared via a `9:16` rendered Story PNG (with optional daily prompt context on `#daily-prompt` cards) or a `/t/[id]` permalink with dynamic Open Graph cards.
 
 ---
 
@@ -88,10 +88,10 @@ Tags are derived dynamically on the client across the full live cycle (max 1 tag
 ## Privacy & Safety
 
 - **Public Anonymity by Design** — Public feeds and threads read strictly from sanitized database views that strip author identities, and author-level blocking uses opaque tokens so account identifiers are never exposed to the client.
-- **Automated Safety Pipeline** — Every thought and reply passes Unicode normalization, link/PII filtering, and OpenAI's `omni-moderation-latest` safety classifier before going live.
+- **Automated Safety & Structured Reporting** — Every thought and reply passes Unicode normalization, link/PII filtering, and OpenAI's `omni-moderation-latest` safety classifier before going live, backed by categorized user reporting with urgency triage in `/admin`.
 - **Server-Side Rate Limiting & Verification** — Posting quotas, cooldowns, thread aliases, and rare skin unlocks are validated atomically on the server.
 - **Hardened Web Defaults** — Protected with Row Level Security (RLS), same-origin CSRF checks on mutating endpoints, and strict `Content-Security-Policy`, `HSTS`, `X-Frame-Options`, and `nosniff` headers.
-- **Full Data Ownership** — Export your entire Private Vault as JSON in one click or permanently delete your account and vault at any time.
+- **Zero-PII Analytics & Full Data Ownership** — Share attribution, funnel counters, and midnight cycle snapshots store zero user IDs or IP addresses. Export your entire Private Vault as JSON anytime; individually deleted posts vanish immediately from the board and Vault (purged after 14 days for moderation review), and full account deletion permanently hard-deletes all your data immediately.
 
 ---
 
@@ -110,14 +110,16 @@ Tags are derived dynamically on the client across the full live cycle (max 1 tag
 ```text
 kyt/
 ├── app/
-│   ├── admin/                  # Moderation & prompt queue console
+│   ├── admin/                  # Moderation, Insights analytics & prompt queue console
 │   ├── api/
-│   │   ├── account/            # JSON vault export & account deletion
-│   │   ├── admin/              # Moderation & prompt management endpoints
+│   │   ├── account/            # JSON vault export & permanent account deletion
+│   │   ├── admin/              # Moderation, prompt queue & Insights snapshot endpoints
 │   │   ├── notifications/      # Activity feed fetch, mark-as-read & soft-dismiss
 │   │   ├── replies/            # Anonymous thread fetch & reply creation
+│   │   ├── reports/            # Structured user report submission
 │   │   ├── settings/           # Card presets, sound toggle & author blocks
-│   │   └── thoughts/           # Thought creation & deletion
+│   │   ├── thoughts/           # Thought creation & 14-day soft-delete
+│   │   └── track/              # Zero-PII share, click & daily funnel tracking
 │   ├── auth/callback/          # Google OAuth callback handler
 │   ├── privacy/ & terms/       # Legal pages
 │   ├── t/[id]/                 # Public share permalink + dynamic OG image route
@@ -127,24 +129,29 @@ kyt/
 │   └── page.tsx                # Main server-hydrated board entry
 ├── components/
 │   ├── KytShell.tsx            # Responsive desktop sidebar + mobile shell & theme switch
+│   ├── LogoMark.tsx            # Theme-aware transparent inline SVG logo mark
 │   ├── MasonryColumns.tsx      # Staggered 2-column masonry layout (md+)
 │   ├── ThoughtCard.tsx         # Surface-styled thought card, tags & actions
 │   ├── ComposerDrawer.tsx      # Tactile composer, swipe picker & rare skins view
 │   ├── ReplyDrawer.tsx         # Anonymous OP / #01 thread drawer
 │   ├── VaultView.tsx           # Private Vault & Cycle Survivors archive
 │   ├── ShareModal.tsx          # Offscreen HTML5 Canvas 9:16 Story PNG generator
+│   ├── ReportModal.tsx         # Structured report reason modal
 │   ├── ActivityDrawer.tsx      # Replies, milestones, skin unlocks & Survivor alerts
 │   ├── SettingsDrawer.tsx      # Appearance, presets, rare skins, export & blocks
 │   ├── SignInModal.tsx         # Google OAuth sign-in modal
 │   ├── InfoModal.tsx           # First-visit intro modal & info sheet
-│   └── AdminConsole.tsx        # Admin moderation & prompt queue UI
+│   └── AdminConsole.tsx        # Moderation, Live, Insights, Prompts & Ghost admin UI
 ├── lib/
 │   ├── supabase/               # Browser, SSR server, proxy & admin clients
 │   ├── frequencies.ts          # Channels & allowance constants
+│   ├── logoMark.ts             # Vector logo paths & Path2D canvas renderer
 │   ├── masonry.ts              # Deterministic height estimator & 2-column balancer
+│   ├── reports.ts              # Report reason allowlist & urgency helpers
 │   ├── surfaces.ts             # Base & rare surface palettes + font classes
 │   ├── tags.ts                 # Live cycle traction tag engine
 │   ├── theme.ts                # Synchronized Dark / Light mode store & helpers
+│   ├── tracking.ts             # Zero-PII share attribution & daily metric helpers
 │   ├── unlocks.ts              # 7 milestone skin definitions & progress helpers
 │   ├── unlocks-server.ts       # Server-side milestone unlocks & notification sync
 │   ├── useFeedUpdates.ts       # Throttled feed polling & floating reload pill hook

@@ -31,6 +31,7 @@ export async function getUserUnlockStatus(userId: string): Promise<UnlockStatus>
     )
     .eq('author_id', userId)
     .eq('is_hidden', false)
+    .is('deleted_at', null)
     .limit(5000)
 
   const rows = userThoughts ?? []

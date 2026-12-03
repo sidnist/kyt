@@ -7,6 +7,8 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowUp,
+  BarChart3,
+  Camera,
   Check,
   ChevronDown,
   ChevronUp,
@@ -18,6 +20,7 @@ import {
   ListPlus,
   Radio,
   RefreshCw,
+  Share2,
   Shield,
   Trash2,
   X,
@@ -58,6 +61,7 @@ export type AdminReportedItem = {
   key: string
   thought_id: string | null
   thought_content: string | null
+  thought_deleted_at: string | null
   latest_reported_at: string
   author: AdminUserIdentity
   reports: AdminReportEntry[]
@@ -71,6 +75,7 @@ export type AdminLiveThought = {
   echo_count: number
   reply_count: number
   is_hidden: boolean
+  deleted_at: string | null
   created_at: string
   is_shadowbanned: boolean
   author: AdminUserIdentity
@@ -89,6 +94,50 @@ export type AdminFlaggedUser = {
   reason: string | null
   updated_at: string
   user: AdminUserIdentity
+}
+
+export type AdminCycleStat = {
+  cycle_number: number
+  prompt: string
+  total_thoughts: number
+  unique_posters: number
+  total_echoes: number
+  total_replies: number
+  prompt_responses: number
+  top_frequency: string | null
+  frequency_breakdown: Record<string, number>
+  surface_breakdown: Record<string, number>
+  font_breakdown: Record<string, number>
+  share_count: number
+  link_views: number
+  board_conversions: number
+  captured_at: string
+}
+
+export type AdminInsights = {
+  funnel: Record<string, number>
+  sharesByChannel: Record<string, number>
+  clicksByEvent: Record<string, number>
+  clicksByRef: Record<string, number>
+  topReferrers: { domain: string; count: number }[]
+  cycleStats: AdminCycleStat[]
+}
+
+function formatPct(part: number, whole: number): string {
+  if (whole <= 0) return '0%'
+  return `${Math.round((part / whole) * 100)}%`
+}
+
+function getTopBreakdownKey(map: Record<string, number>): string | null {
+  let bestKey: string | null = null
+  let bestCount = 0
+  for (const [key, value] of Object.entries(map)) {
+    if (typeof value === 'number' && value > bestCount) {
+      bestKey = key
+      bestCount = value
+    }
+  }
+  return bestKey
 }
 
 type UserFilterState = {
@@ -361,6 +410,7 @@ export default function AdminConsole({
   initialLiveThoughts,
   initialPrompts,
   initialShadowbanned,
+  initialInsights,
 }: {
   adminEmail: string
   cycleNumber: number
@@ -370,9 +420,10 @@ export default function AdminConsole({
   initialLiveThoughts: AdminLiveThought[]
   initialPrompts: AdminPrompt[]
   initialShadowbanned: AdminFlaggedUser[]
+  initialInsights: AdminInsights
 }) {
   const router = useRouter()
-  const [tab, setTab] = useState<'queue' | 'live' | 'prompts' | 'users'>('queue')
+  const [tab, setTab] = useState<'queue' | 'live' | 'insights' | 'prompts' | 'users'>('queue')
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [bulkText, setBulkText] = useState('')
@@ -513,6 +564,28 @@ export default function AdminConsole({
     }
   }
 
+  async function handleCaptureSnapshot() {
+    if (busyKey) return
+    setBusyKey('capture-snapshot')
+    setFeedback(null)
+    try {
+      const res = await fetch('/api/admin/insights', { method: 'POST' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setFeedback(data.error ?? 'Could not capture cycle snapshot.')
+        return
+      }
+      setFeedback(
+        `Captured snapshot for Cycle #${String(data.cycleNumber ?? cycleNumber).padStart(3, '0')} (${data.totalThoughts ?? 0} thoughts).`
+      )
+      router.refresh()
+    } catch {
+      setFeedback('Network error.')
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
   return (
     <div className="flex-1 min-w-0 w-full max-w-6xl mx-auto flex flex-col bg-[#FAF9F6] dark:bg-[#09090B] lg:border-x lg:border-stone-200/90 dark:lg:border-zinc-900">
       {/* Header */}
@@ -588,7 +661,7 @@ export default function AdminConsole({
             </p>
           </section>
 
-          <div className="grid grid-cols-4 lg:w-[440px] shrink-0 p-1 rounded-xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 font-mono text-[11px]">
+          <div className="grid grid-cols-5 lg:w-[540px] shrink-0 p-1 rounded-xl bg-white dark:bg-zinc-950 border border-stone-200 dark:border-zinc-800/80 font-mono text-[11px]">
             <button
               type="button"
               onClick={() => setTab('queue')}
@@ -610,6 +683,17 @@ export default function AdminConsole({
               }`}
             >
               live ({initialLiveThoughts.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('insights')}
+              className={`py-2.5 rounded-lg transition cursor-pointer ${
+                tab === 'insights'
+                  ? 'bg-zinc-900 text-white dark:bg-zinc-800 dark:text-white font-medium'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-300'
+              }`}
+            >
+              insights
             </button>
             <button
               type="button"
@@ -696,11 +780,21 @@ export default function AdminConsole({
                     className="min-w-0 max-w-full rounded-2xl bg-white dark:bg-[#111114] border border-stone-200 dark:border-zinc-800 p-4 space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-zinc-500">
-                      <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-900 border border-amber-600/35 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30 uppercase">
-                        {item.reports.length === 1
-                          ? '1 report'
-                          : `${item.reports.length} reports`}
-                      </span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-900 border border-amber-600/35 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30 uppercase">
+                          {item.reports.length === 1
+                            ? '1 report'
+                            : `${item.reports.length} reports`}
+                        </span>
+                        {item.thought_deleted_at && (
+                          <span
+                            title={`Deleted by user on ${formatTime(item.thought_deleted_at)}`}
+                            className="px-2 py-0.5 rounded-full bg-stone-200/80 text-amber-900 border border-amber-600/30 dark:bg-zinc-800 dark:text-amber-300 dark:border-amber-500/30"
+                          >
+                            deleted by user
+                          </span>
+                        )}
+                      </div>
                       <span
                         title={formatTime(item.latest_reported_at)}
                         suppressHydrationWarning
@@ -1016,6 +1110,14 @@ export default function AdminConsole({
                               hidden
                             </span>
                           )}
+                          {t.deleted_at && (
+                            <span
+                              title={`Deleted by user on ${formatTime(t.deleted_at)}`}
+                              className="px-2 py-0.5 rounded-full bg-stone-200/80 text-amber-900 border border-amber-600/30 dark:bg-zinc-800 dark:text-amber-300 dark:border-amber-500/30"
+                            >
+                              deleted by user
+                            </span>
+                          )}
                           {t.is_shadowbanned && (
                             <span className="px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-800 border border-purple-500/35 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30">
                               ghosted
@@ -1121,7 +1223,305 @@ export default function AdminConsole({
           </section>
         )}
 
-        {/* TAB 3: PROMPT QUEUE MANAGER (Sticky Left Editor + Right Queue) */}
+        {/* TAB 3: INSIGHTS & FUNNEL ANALYTICS */}
+        {tab === 'insights' && (() => {
+          const infoShown = initialInsights.funnel.info_modal_shown ?? 0
+          const signInOpened = initialInsights.funnel.sign_in_opened ?? 0
+          const firstPostCreated = initialInsights.funnel.first_post_created ?? 0
+          const dailyPromptClicks = initialInsights.funnel.daily_prompt_clicked ?? 0
+          const reloadClicked = initialInsights.funnel.reload_pill_clicked ?? 0
+          const reloadDismissed = initialInsights.funnel.reload_pill_dismissed ?? 0
+          const reloadTotal = reloadClicked + reloadDismissed
+
+          const copyLinkShares = initialInsights.sharesByChannel.copy_link ?? 0
+          const nativeShares = initialInsights.sharesByChannel.native_share ?? 0
+          const downloadPngShares = initialInsights.sharesByChannel.download_png ?? 0
+          const totalShares = copyLinkShares + nativeShares + downloadPngShares
+
+          const linkViews = initialInsights.clicksByEvent.view ?? 0
+          const enterBoardClicks = initialInsights.clicksByEvent.enter_board ?? 0
+          const signInConversions = initialInsights.clicksByEvent.sign_in ?? 0
+          const refKeys = ['copy', 'share', 'story', 'direct', 'other'] as const
+
+          return (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  <BarChart3 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                  Zero-PII Insights (Last 7 Days &amp; Cycle History)
+                </div>
+
+                <button
+                  type="button"
+                  disabled={busyKey !== null}
+                  onClick={handleCaptureSnapshot}
+                  className="px-3 py-1.5 rounded-lg bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  {busyKey === 'capture-snapshot' ? 'capturing...' : 'Capture snapshot now'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                {/* 7-Day Funnel & UI Card */}
+                <section className="rounded-2xl bg-white dark:bg-[#111114] border border-stone-200 dark:border-zinc-800 p-4 space-y-4">
+                  <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                    <span>7-Day Funnel &amp; UI</span>
+                    <span className="text-[10px] text-zinc-500">UTC rolling 7d</span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="rounded-xl bg-[#FAF9F6] dark:bg-zinc-950 border border-stone-200/90 dark:border-zinc-800/80 p-3 space-y-1">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                        Info shown
+                      </p>
+                      <p className="font-mono text-xl font-semibold text-zinc-950 dark:text-white">
+                        {infoShown}
+                      </p>
+                      <p className="font-mono text-[10px] text-zinc-500">top of funnel</p>
+                    </div>
+
+                    <div className="rounded-xl bg-[#FAF9F6] dark:bg-zinc-950 border border-stone-200/90 dark:border-zinc-800/80 p-3 space-y-1">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                        Sign-in opened
+                      </p>
+                      <p className="font-mono text-xl font-semibold text-zinc-950 dark:text-white">
+                        {signInOpened}
+                      </p>
+                      <p className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400">
+                        {infoShown > 0 ? `${formatPct(signInOpened, infoShown)} of info` : '0% of info'}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl bg-[#FAF9F6] dark:bg-zinc-950 border border-stone-200/90 dark:border-zinc-800/80 p-3 space-y-1">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                        First post
+                      </p>
+                      <p className="font-mono text-xl font-semibold text-zinc-950 dark:text-white">
+                        {firstPostCreated}
+                      </p>
+                      <p className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400">
+                        {signInOpened > 0
+                          ? `${formatPct(firstPostCreated, signInOpened)} of sign-in`
+                          : '0% of sign-in'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <div className="rounded-xl bg-stone-100/70 dark:bg-zinc-900/60 border border-stone-200/80 dark:border-zinc-800/80 px-3.5 py-2.5 flex items-center justify-between font-mono text-xs">
+                      <span className="text-zinc-600 dark:text-zinc-400">Daily prompt clicks</span>
+                      <span className="font-semibold text-zinc-950 dark:text-white">
+                        {dailyPromptClicks}
+                      </span>
+                    </div>
+
+                    <div className="rounded-xl bg-stone-100/70 dark:bg-zinc-900/60 border border-stone-200/80 dark:border-zinc-800/80 px-3.5 py-2.5 space-y-1 font-mono text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-zinc-600 dark:text-zinc-400">Reload pill</span>
+                        <span className="text-[10px] text-zinc-500">
+                          {reloadTotal > 0 ? `${formatPct(reloadClicked, reloadTotal)} click` : 'no events'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-emerald-700 dark:text-emerald-400">
+                          {reloadClicked} clicked
+                        </span>
+                        <span className="text-zinc-500">{reloadDismissed} dismissed</span>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                {/* 7-Day Viral & Share Attribution Card */}
+                <section className="rounded-2xl bg-white dark:bg-[#111114] border border-stone-200 dark:border-zinc-800 p-4 space-y-4">
+                  <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Share2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                      7-Day Viral &amp; Share Attribution
+                    </span>
+                    <span className="text-[10px] text-zinc-500">{totalShares} shares</span>
+                  </div>
+
+                  {/* Shares by channel */}
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-xl bg-[#FAF9F6] dark:bg-zinc-950 border border-stone-200/90 dark:border-zinc-800/80 p-2.5">
+                      <p className="font-mono text-[10px] text-zinc-500">Copy link</p>
+                      <p className="font-mono text-lg font-semibold text-zinc-950 dark:text-white mt-0.5">
+                        {copyLinkShares}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-[#FAF9F6] dark:bg-zinc-950 border border-stone-200/90 dark:border-zinc-800/80 p-2.5">
+                      <p className="font-mono text-[10px] text-zinc-500">Native share</p>
+                      <p className="font-mono text-lg font-semibold text-zinc-950 dark:text-white mt-0.5">
+                        {nativeShares}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-[#FAF9F6] dark:bg-zinc-950 border border-stone-200/90 dark:border-zinc-800/80 p-2.5">
+                      <p className="font-mono text-[10px] text-zinc-500">Story PNG</p>
+                      <p className="font-mono text-lg font-semibold text-zinc-950 dark:text-white mt-0.5">
+                        {downloadPngShares}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Link conversion funnel */}
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-xl bg-stone-100/70 dark:bg-zinc-900/60 border border-stone-200/80 dark:border-zinc-800/80 p-2.5">
+                      <p className="font-mono text-[10px] text-zinc-500">/t/[id] views</p>
+                      <p className="font-mono text-lg font-semibold text-zinc-950 dark:text-white mt-0.5">
+                        {linkViews}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-stone-100/70 dark:bg-zinc-900/60 border border-stone-200/80 dark:border-zinc-800/80 p-2.5">
+                      <p className="font-mono text-[10px] text-zinc-500">Enter board</p>
+                      <p className="font-mono text-lg font-semibold text-zinc-950 dark:text-white mt-0.5">
+                        {enterBoardClicks}
+                      </p>
+                      <p className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400">
+                        {formatPct(enterBoardClicks, linkViews)} of views
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-stone-100/70 dark:bg-zinc-900/60 border border-stone-200/80 dark:border-zinc-800/80 p-2.5">
+                      <p className="font-mono text-[10px] text-zinc-500">Sign-ins</p>
+                      <p className="font-mono text-lg font-semibold text-zinc-950 dark:text-white mt-0.5">
+                        {signInConversions}
+                      </p>
+                      <p className="font-mono text-[10px] text-zinc-500">
+                        {formatPct(signInConversions, enterBoardClicks)} of board
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Ref breakdown & top referring domains */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div className="space-y-1.5">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                        Clicks by ref
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+                        {refKeys.map((refKey) => (
+                          <span
+                            key={refKey}
+                            className="px-2 py-0.5 rounded-full bg-stone-100 dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300"
+                          >
+                            {refKey}: {initialInsights.clicksByRef[refKey] ?? 0}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                        Top referrers
+                      </p>
+                      {initialInsights.topReferrers.length === 0 ? (
+                        <p className="font-mono text-[11px] text-zinc-500">No link clicks yet.</p>
+                      ) : (
+                        <div className="space-y-1 font-mono text-[11px]">
+                          {initialInsights.topReferrers.map((ref) => (
+                            <div
+                              key={ref.domain}
+                              className="flex items-center justify-between gap-2 text-zinc-700 dark:text-zinc-300"
+                            >
+                              <span className="truncate">{ref.domain}</span>
+                              <span className="text-zinc-500 shrink-0">{ref.count}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </section>
+              </div>
+
+              {/* Cycle & Prompt History Table */}
+              <section className="rounded-2xl bg-white dark:bg-[#111114] border border-stone-200 dark:border-zinc-800 p-4 space-y-3">
+                <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  <span>Cycle &amp; Prompt History ({initialInsights.cycleStats.length})</span>
+                  <span className="text-[10px] text-zinc-500">last 30 snapshots</span>
+                </div>
+
+                {initialInsights.cycleStats.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-stone-300 dark:border-zinc-800 bg-[#FAF9F6] dark:bg-zinc-950/60 p-6 text-center space-y-1.5">
+                    <p className="font-mono text-xs text-zinc-700 dark:text-zinc-300">
+                      No cycle snapshots recorded yet.
+                    </p>
+                    <p className="font-mono text-[11px] text-zinc-500">
+                      Snapshots run automatically at 00:00 UTC or click Capture snapshot now above.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse font-mono text-xs">
+                      <thead>
+                        <tr className="border-b border-stone-200 dark:border-zinc-800 text-[10px] uppercase tracking-wider text-zinc-500">
+                          <th className="py-2 pr-3 font-medium whitespace-nowrap">Cycle</th>
+                          <th className="py-2 pr-4 font-medium min-w-[220px]">Prompt</th>
+                          <th className="py-2 px-2.5 font-medium text-right whitespace-nowrap">
+                            Thoughts
+                          </th>
+                          <th className="py-2 px-2.5 font-medium text-right whitespace-nowrap">
+                            Posters
+                          </th>
+                          <th className="py-2 px-2.5 font-medium text-right whitespace-nowrap">
+                            Prompt #
+                          </th>
+                          <th className="py-2 px-2.5 font-medium text-right whitespace-nowrap">
+                            Echoes
+                          </th>
+                          <th className="py-2 px-2.5 font-medium text-right whitespace-nowrap">
+                            Replies
+                          </th>
+                          <th className="py-2 px-2.5 font-medium whitespace-nowrap">Top Freq</th>
+                          <th className="py-2 pl-2.5 font-medium whitespace-nowrap">
+                            Top Skin / Font
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-stone-200/70 dark:divide-zinc-800/70">
+                        {initialInsights.cycleStats.map((row) => {
+                          const topSkin = getTopBreakdownKey(row.surface_breakdown)
+                          const topFont = getTopBreakdownKey(row.font_breakdown)
+                          return (
+                            <tr
+                              key={row.cycle_number}
+                              className="text-zinc-800 dark:text-zinc-200 hover:bg-stone-100/60 dark:hover:bg-zinc-900/50 transition"
+                            >
+                              <td className="py-2.5 pr-3 whitespace-nowrap font-semibold text-zinc-950 dark:text-white">
+                                #{String(row.cycle_number).padStart(3, '0')}
+                              </td>
+                              <td className="py-2.5 pr-4 font-sans text-xs text-zinc-700 dark:text-zinc-300 max-w-[320px]">
+                                <span className="line-clamp-2 break-words [overflow-wrap:anywhere]">
+                                  {row.prompt}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-2.5 text-right">{row.total_thoughts}</td>
+                              <td className="py-2.5 px-2.5 text-right">{row.unique_posters}</td>
+                              <td className="py-2.5 px-2.5 text-right">{row.prompt_responses}</td>
+                              <td className="py-2.5 px-2.5 text-right">{row.total_echoes}</td>
+                              <td className="py-2.5 px-2.5 text-right">{row.total_replies}</td>
+                              <td className="py-2.5 px-2.5 whitespace-nowrap text-[11px] text-zinc-600 dark:text-zinc-400">
+                                {row.top_frequency ? `#${row.top_frequency}` : '-'}
+                              </td>
+                              <td className="py-2.5 pl-2.5 whitespace-nowrap text-[11px] text-zinc-600 dark:text-zinc-400">
+                                {topSkin || topFont
+                                  ? `${topSkin ?? '-'} / ${topFont ?? '-'}`
+                                  : '-'}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </div>
+          )
+        })()}
+
+        {/* TAB 4: PROMPT QUEUE MANAGER (Sticky Left Editor + Right Queue) */}
         {tab === 'prompts' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <section className="lg:col-span-5 lg:sticky lg:top-20 rounded-2xl bg-white dark:bg-[#111114] border border-stone-200 dark:border-zinc-800 p-4 space-y-3">

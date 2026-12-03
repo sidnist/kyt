@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og'
 import { notFound } from 'next/navigation'
 import { createClient } from '@supabase/supabase-js'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { isValidUuid } from '@/lib/security'
 import { stripInlineFormat } from '@/lib/inlineFormat'
 import { LOGO_MARK } from '@/lib/logoMark'
@@ -41,12 +42,24 @@ export default async function OgImage({
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
   )
+  const admin = createAdminClient()
 
-  const { data: thought } = await supabase
-    .from('public_thoughts')
-    .select('content, surface, echo_count, reply_count')
-    .eq('id', id)
-    .maybeSingle()
+  const [{ data: thought }, { data: statusRow }] = await Promise.all([
+    supabase
+      .from('public_thoughts')
+      .select('content, surface, echo_count, reply_count')
+      .eq('id', id)
+      .maybeSingle(),
+    admin
+      .from('thoughts')
+      .select('deleted_at')
+      .eq('id', id)
+      .maybeSingle(),
+  ])
+
+  if (statusRow?.deleted_at) {
+    notFound()
+  }
 
   const theme =
     OG_COLORS[(thought?.surface ?? 'obsidian') as SurfaceId] ?? OG_COLORS.obsidian

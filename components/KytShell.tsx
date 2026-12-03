@@ -22,6 +22,12 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { toggleTheme } from '@/lib/theme'
+import {
+  LINK_ATTRIBUTION_STORAGE_KEY,
+  LINK_ATTRIBUTION_TTL_MS,
+  normalizeRef,
+  trackEvent,
+} from '@/lib/tracking'
 import { useFeedUpdates, type FeedReloadPillMode } from '@/lib/useFeedUpdates'
 import {
   FEED_FILTERS,
@@ -203,6 +209,7 @@ export default function KytShell({
 
   function handleReloadFeed() {
     if (isRefreshingFeed) return
+    trackEvent({ kind: 'metric', event: 'reload_pill_clicked' })
     setReloadingFromMode(pillMode)
     resetAfterReload()
     if (typeof window !== 'undefined') {
@@ -211,6 +218,16 @@ export default function KytShell({
     startRefreshTransition(() => {
       router.refresh()
     })
+  }
+
+  function handleDismissReloadPill() {
+    trackEvent({ kind: 'metric', event: 'reload_pill_dismissed' })
+    dismissPill()
+  }
+
+  function handleDailyPromptClick() {
+    trackEvent({ kind: 'metric', event: 'daily_prompt_clicked' })
+    openComposer('daily-prompt')
   }
 
   const isDevMock =
@@ -243,6 +260,39 @@ export default function KytShell({
     // Run once after client mount to avoid SSR hydration mismatches
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  useEffect(() => {
+    if (!isSignedIn) return
+    try {
+      const raw = sessionStorage.getItem(LINK_ATTRIBUTION_STORAGE_KEY)
+      if (!raw) return
+      sessionStorage.removeItem(LINK_ATTRIBUTION_STORAGE_KEY)
+
+      const parsed = JSON.parse(raw) as {
+        thoughtId?: unknown
+        ref?: unknown
+        referrerDomain?: unknown
+        ts?: unknown
+      }
+      if (
+        typeof parsed.ts !== 'number' ||
+        Date.now() - parsed.ts > LINK_ATTRIBUTION_TTL_MS
+      ) {
+        return
+      }
+
+      trackEvent({
+        kind: 'link_click',
+        thoughtId: typeof parsed.thoughtId === 'string' ? parsed.thoughtId : null,
+        ref: normalizeRef(typeof parsed.ref === 'string' ? parsed.ref : null),
+        referrerDomain:
+          typeof parsed.referrerDomain === 'string' ? parsed.referrerDomain : 'direct',
+        eventType: 'sign_in',
+      })
+    } catch {
+      // Ignore malformed or blocked sessionStorage
+    }
+  }, [isSignedIn])
 
   function markIntroSeen() {
     try {
@@ -547,7 +597,7 @@ export default function KytShell({
             <div className="pt-1">
               <button
                 type="button"
-                onClick={() => openComposer('daily-prompt')}
+                onClick={handleDailyPromptClick}
                 className="font-mono text-[11px] text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white transition cursor-pointer"
               >
                 answer #daily-prompt {'->'}
@@ -809,7 +859,7 @@ export default function KytShell({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
-                        dismissPill()
+                        handleDismissReloadPill()
                       }}
                       aria-label="Dismiss feed refresh prompt"
                       className={`p-1 rounded-full transition cursor-pointer ${
@@ -843,7 +893,7 @@ export default function KytShell({
                 <div className="pt-0.5">
                   <button
                     type="button"
-                    onClick={() => openComposer('daily-prompt')}
+                    onClick={handleDailyPromptClick}
                     className="font-mono text-[11px] text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white transition cursor-pointer"
                   >
                     answer #daily-prompt {'->'}

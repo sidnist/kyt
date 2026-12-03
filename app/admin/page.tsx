@@ -2,7 +2,9 @@ import { notFound } from 'next/navigation'
 import { requireAdmin } from '@/lib/admin'
 import { createAdminClient } from '@/lib/supabase/admin'
 import AdminConsole, {
+  type AdminCycleStat,
   type AdminFlaggedUser,
+  type AdminInsights,
   type AdminLiveThought,
   type AdminModLog,
   type AdminPrompt,
@@ -42,6 +44,14 @@ function toIdentity(
   }
 }
 
+function getInsightsWindow() {
+  const nowMs = Date.now()
+  return {
+    sevenDaysAgoDate: new Date(nowMs - 6 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
+    sevenDaysAgoIso: new Date(nowMs - 7 * 24 * 60 * 60 * 1000).toISOString(),
+  }
+}
+
 export default async function AdminPage() {
   const adminUser = await requireAdmin()
   if (!adminUser) {
@@ -49,6 +59,7 @@ export default async function AdminPage() {
   }
 
   const admin = createAdminClient()
+  const { sevenDaysAgoDate, sevenDaysAgoIso } = getInsightsWindow()
 
   const [
     { data: cycle },
@@ -57,6 +68,10 @@ export default async function AdminPage() {
     { data: liveThoughts },
     { data: prompts },
     { data: flaggedUsers },
+    { data: cycleStatsRows },
+    { data: dailyMetricRows },
+    { data: shareEventRows },
+    { data: linkClickRows },
   ] = await Promise.all([
     admin
       .from('cycles')
@@ -81,7 +96,9 @@ export default async function AdminPage() {
       .limit(100),
     admin
       .from('thoughts')
-      .select('id, author_id, content, frequency, echo_count, reply_count, is_hidden, created_at')
+      .select(
+        'id, author_id, content, frequency, echo_count, reply_count, is_hidden, deleted_at, created_at'
+      )
       .eq('is_live', true)
       .order('created_at', { ascending: false })
       .limit(50),
@@ -97,6 +114,28 @@ export default async function AdminPage() {
       .eq('is_shadowbanned', true)
       .order('updated_at', { ascending: false })
       .limit(100),
+    admin
+      .from('cycle_stats')
+      .select(
+        'cycle_number, prompt, total_thoughts, unique_posters, total_echoes, total_replies, prompt_responses, top_frequency, frequency_breakdown, surface_breakdown, font_breakdown, share_count, link_views, board_conversions, captured_at'
+      )
+      .order('cycle_number', { ascending: false })
+      .limit(30),
+    admin
+      .from('daily_metrics')
+      .select('event_name, count')
+      .gte('metric_date', sevenDaysAgoDate)
+      .limit(500),
+    admin
+      .from('share_events')
+      .select('channel')
+      .gte('created_at', sevenDaysAgoIso)
+      .limit(5000),
+    admin
+      .from('link_clicks')
+      .select('event_type, ref, referrer_domain')
+      .gte('created_at', sevenDaysAgoIso)
+      .limit(5000),
   ])
 
   const shadowbannedSet = new Set((flaggedUsers ?? []).map((u) => u.user_id))
@@ -140,15 +179,22 @@ export default async function AdminPage() {
     new Set(allOpenReports.map((r) => r.thought_id).filter((id): id is string => Boolean(id)))
   )
 
-  const reportedThoughtsMap = new Map<string, { content: string; author_id: string }>()
+  const reportedThoughtsMap = new Map<
+    string,
+    { content: string; author_id: string; deleted_at: string | null }
+  >()
   if (reportedThoughtIds.length > 0) {
     const { data: reportedThoughts } = await admin
       .from('thoughts')
-      .select('id, content, author_id')
+      .select('id, content, author_id, deleted_at')
       .in('id', reportedThoughtIds)
 
     for (const t of reportedThoughts ?? []) {
-      reportedThoughtsMap.set(t.id, { content: t.content, author_id: t.author_id })
+      reportedThoughtsMap.set(t.id, {
+        content: t.content,
+        author_id: t.author_id,
+        deleted_at: t.deleted_at ?? null,
+      })
     }
   }
 
@@ -221,6 +267,7 @@ export default async function AdminPage() {
       key: `thought:${thoughtId}`,
       thought_id: thoughtId,
       thought_content: linked?.content ?? null,
+      thought_deleted_at: linked?.deleted_at ?? null,
       latest_reported_at: group[0].created_at,
       author: toIdentity(linked?.author_id ?? null, userMap),
       reports: group,
@@ -231,6 +278,7 @@ export default async function AdminPage() {
       key: `report:${orphan.id}`,
       thought_id: null,
       thought_content: null,
+      thought_deleted_at: null,
       latest_reported_at: orphan.created_at,
       author: { id: null, email: null, full_name: null },
       reports: [orphan],
@@ -250,6 +298,7 @@ export default async function AdminPage() {
   const enrichedLive: AdminLiveThought[] = (liveThoughts ?? []).map((t) => ({
     ...t,
     frequency: t.frequency ?? 'daily-prompt',
+    deleted_at: t.deleted_at ?? null,
     is_shadowbanned: shadowbannedSet.has(t.author_id),
     author: toIdentity(t.author_id, userMap),
     reports: reportsByThoughtId.get(t.id) ?? [],
@@ -259,6 +308,65 @@ export default async function AdminPage() {
     ...u,
     user: toIdentity(u.user_id, userMap),
   }))
+
+  // Aggregate 7-day funnel & feature metrics
+  const funnelMetrics: Record<string, number> = {}
+  for (const row of dailyMetricRows ?? []) {
+    if (typeof row.event_name === 'string') {
+      funnelMetrics[row.event_name] =
+        (funnelMetrics[row.event_name] ?? 0) + (typeof row.count === 'number' ? row.count : 0)
+    }
+  }
+
+  // Aggregate 7-day share events by channel
+  const sharesByChannel: Record<string, number> = {}
+  for (const row of shareEventRows ?? []) {
+    if (typeof row.channel === 'string') {
+      sharesByChannel[row.channel] = (sharesByChannel[row.channel] ?? 0) + 1
+    }
+  }
+
+  // Aggregate 7-day link clicks by event_type, ref, and top 8 referrer_domain
+  const clicksByEvent: Record<string, number> = {}
+  const clicksByRef: Record<string, number> = {}
+  const clicksByDomain: Record<string, number> = {}
+  for (const row of linkClickRows ?? []) {
+    if (typeof row.event_type === 'string') {
+      clicksByEvent[row.event_type] = (clicksByEvent[row.event_type] ?? 0) + 1
+    }
+    if (typeof row.ref === 'string') {
+      clicksByRef[row.ref] = (clicksByRef[row.ref] ?? 0) + 1
+    }
+    if (typeof row.referrer_domain === 'string' && row.referrer_domain) {
+      clicksByDomain[row.referrer_domain] = (clicksByDomain[row.referrer_domain] ?? 0) + 1
+    }
+  }
+
+  const topReferrers = Object.entries(clicksByDomain)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([domain, count]) => ({ domain, count }))
+
+  const initialInsights: AdminInsights = {
+    funnel: funnelMetrics,
+    sharesByChannel,
+    clicksByEvent,
+    clicksByRef,
+    topReferrers,
+    cycleStats: ((cycleStatsRows ?? []) as AdminCycleStat[]).map((row) => ({
+      ...row,
+      frequency_breakdown:
+        row.frequency_breakdown && typeof row.frequency_breakdown === 'object'
+          ? row.frequency_breakdown
+          : {},
+      surface_breakdown:
+        row.surface_breakdown && typeof row.surface_breakdown === 'object'
+          ? row.surface_breakdown
+          : {},
+      font_breakdown:
+        row.font_breakdown && typeof row.font_breakdown === 'object' ? row.font_breakdown : {},
+    })),
+  }
 
   return (
     <AdminConsole
@@ -270,6 +378,7 @@ export default async function AdminPage() {
       initialLiveThoughts={enrichedLive}
       initialPrompts={(prompts ?? []) as AdminPrompt[]}
       initialShadowbanned={enrichedShadowbanned}
+      initialInsights={initialInsights}
     />
   )
 }

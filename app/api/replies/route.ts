@@ -96,14 +96,14 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient()
 
-  // Verify target thought is live before consuming a rate limit slot or calling OpenAI
+  // Verify target thought is live and not deleted before consuming a rate limit slot or calling OpenAI
   const { data: thought } = await admin
     .from('thoughts')
-    .select('id, is_live, is_hidden')
+    .select('id, is_live, is_hidden, deleted_at')
     .eq('id', thoughtId)
     .maybeSingle()
 
-  if (!thought || !thought.is_live || thought.is_hidden) {
+  if (!thought || !thought.is_live || thought.is_hidden || thought.deleted_at) {
     return NextResponse.json({ error: 'This thought is no longer live.' }, { status: 404 })
   }
 

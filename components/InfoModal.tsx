@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Clock, EyeOff, Lock, Trophy, X } from 'lucide-react'
+import { trackEvent } from '@/lib/tracking'
 import LogoMark from './LogoMark'
 
 const INFO_ITEMS = [
@@ -41,6 +42,17 @@ export default function InfoModal({
   onClose: () => void
   onSignIn: () => void
 }) {
+  const wasOpenRef = useRef(false)
+
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      wasOpenRef.current = true
+      trackEvent({ kind: 'metric', event: 'info_modal_shown' })
+    } else if (!open) {
+      wasOpenRef.current = false
+    }
+  }, [open])
+
   useEffect(() => {
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {

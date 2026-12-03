@@ -279,7 +279,7 @@ export default function SettingsDrawer({
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
                   <p className="font-mono text-[11px] uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-                    Default Card Preset
+                    Default Card Style
                   </p>
                 </div>
 
@@ -428,7 +428,7 @@ export default function SettingsDrawer({
                       Keystroke sound
                     </p>
                     <p className="font-mono text-[10px] text-zinc-500">
-                      Tactile clicks while typing in composer
+                      Soft clicks while typing
                     </p>
                   </div>
                 </div>
@@ -453,7 +453,7 @@ export default function SettingsDrawer({
                     Export Private Vault
                   </p>
                   <p className="font-mono text-[10px] text-zinc-500">
-                    Download all your thoughts as JSON
+                    Download a backup copy of your thoughts
                   </p>
                 </div>
                 <a

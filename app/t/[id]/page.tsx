@@ -1,13 +1,21 @@
 import Link from 'next/link'
+import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { ArrowRight, Flame, Heart, MessageCircle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { isValidUuid } from '@/lib/security'
 import { stripInlineFormat } from '@/lib/inlineFormat'
+import {
+  extractReferrerDomain,
+  isPreviewBot,
+  normalizeRef,
+} from '@/lib/tracking'
 import { FONT_CLASS, SURFACE_STYLES, type FontId, type SurfaceId } from '@/lib/surfaces'
 import FormattedText from '@/components/FormattedText'
 import LogoMark from '@/components/LogoMark'
+import SharedThoughtCta from '@/components/SharedThoughtCta'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,11 +33,26 @@ export async function generateMetadata({
   }
 
   const supabase = await createClient()
-  const { data: thought } = await supabase
-    .from('public_thoughts')
-    .select('content')
-    .eq('id', id)
-    .maybeSingle()
+  const admin = createAdminClient()
+  const [{ data: thought }, { data: statusRow }] = await Promise.all([
+    supabase
+      .from('public_thoughts')
+      .select('content')
+      .eq('id', id)
+      .maybeSingle(),
+    admin
+      .from('thoughts')
+      .select('deleted_at')
+      .eq('id', id)
+      .maybeSingle(),
+  ])
+
+  if (statusRow?.deleted_at) {
+    return {
+      title: 'Not found — kyt',
+      description: 'Everything on kyt vanishes every 24 hours. Join the current cycle.',
+    }
+  }
 
   if (!thought) {
     return {
@@ -47,21 +70,68 @@ export async function generateMetadata({
 
 export default async function SharedThoughtPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ ref?: string | string[] }>
 }) {
   const { id } = await params
   if (!isValidUuid(id)) {
     notFound()
   }
 
-  const supabase = await createClient()
+  const [resolvedSearchParams, reqHeaders] = await Promise.all([
+    searchParams,
+    headers(),
+  ])
+  const rawRef = Array.isArray(resolvedSearchParams.ref)
+    ? resolvedSearchParams.ref[0]
+    : resolvedSearchParams.ref
+  const refSource = normalizeRef(rawRef)
+  const referrerDomain = extractReferrerDomain(
+    reqHeaders.get('referer'),
+    reqHeaders.get('host')
+  )
+  const userAgent = reqHeaders.get('user-agent')
+  const isPrefetch =
+    reqHeaders.get('purpose') === 'prefetch' ||
+    Boolean(reqHeaders.get('next-router-prefetch'))
 
-  const { data: thought } = await supabase
-    .from('public_thoughts')
-    .select('id, content, surface, font, echo_count, reply_count, created_at')
-    .eq('id', id)
-    .maybeSingle()
+  const supabase = await createClient()
+  const admin = createAdminClient()
+
+  const [{ data: thought }, { data: statusRow }] = await Promise.all([
+    supabase
+      .from('public_thoughts')
+      .select('id, content, surface, font, echo_count, reply_count, created_at')
+      .eq('id', id)
+      .maybeSingle(),
+    admin
+      .from('thoughts')
+      .select('deleted_at')
+      .eq('id', id)
+      .maybeSingle(),
+  ])
+
+  if (statusRow?.deleted_at) {
+    notFound()
+  }
+
+  if (thought && !isPrefetch && !isPreviewBot(userAgent)) {
+    try {
+      const { error: viewError } = await admin.from('link_clicks').insert({
+        thought_id: thought.id,
+        ref: refSource,
+        referrer_domain: referrerDomain,
+        event_type: 'view',
+      })
+      if (viewError) {
+        console.error('[kyt] Track link view error:', viewError)
+      }
+    } catch (err) {
+      console.error('[kyt] Track link view exception:', err)
+    }
+  }
 
   if (!thought) {
     return (
@@ -77,16 +147,18 @@ export default async function SharedThoughtPage({
               This thought burned in the 24h wipe.
             </h1>
             <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              Every post on kyt vanishes at 00:00 UTC. Jump into today's live board before it
+              Every post on kyt vanishes at 00:00 UTC. Jump into today&apos;s live board before it
               resets again.
             </p>
           </div>
-          <Link
-            href="/"
+          <SharedThoughtCta
+            thoughtId={null}
+            refSource={refSource}
+            referrerDomain={referrerDomain}
             className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-xs font-semibold transition"
           >
             Enter live board <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
+          </SharedThoughtCta>
         </div>
 
         <p className="font-mono text-[11px] text-center text-zinc-500 dark:text-zinc-600">
@@ -132,13 +204,15 @@ export default async function SharedThoughtPage({
           </div>
         </article>
 
-        <Link
-          href="/"
+        <SharedThoughtCta
+          thoughtId={thought.id}
+          refSource={refSource}
+          referrerDomain={referrerDomain}
           className="w-full py-3.5 px-4 rounded-2xl bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-xs font-semibold flex items-center justify-center gap-2 transition"
         >
           Echo, reply, or key yours on the live board
           <ArrowRight className="w-4 h-4" />
-        </Link>
+        </SharedThoughtCta>
       </div>
 
       <p className="font-mono text-[11px] text-center text-zinc-500 dark:text-zinc-600">

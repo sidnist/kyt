@@ -524,6 +524,12 @@ export default function PrivacyPage() {
             ongoing legitimate business need to process your personal information, we will either
             delete or anonymize such information.
           </p>
+          <p>
+            Individually deleted posts are removed from the public board and your Private Vault
+            immediately, may be retained privately for up to 14 days for safety and moderation
+            review before permanent purge, and are permanently deleted immediately upon full
+            account deletion.
+          </p>
         </section>
 
         {/* 7 */}

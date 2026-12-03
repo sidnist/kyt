@@ -143,7 +143,7 @@ export default function ReplyDrawer({
             <div className="flex-1 min-w-0 overflow-y-auto px-5 py-4 space-y-3">
               {loading ? (
                 <p className="text-xs font-mono text-zinc-500 text-center py-6">
-                  loading aliases...
+                  loading thread...
                 </p>
               ) : replies.length === 0 ? (
                 <p className="text-xs font-mono text-zinc-500 text-center py-6">
@@ -192,7 +192,7 @@ export default function ReplyDrawer({
                   }}
                   placeholder={
                     isSignedIn
-                      ? 'Reply anonymously (max 200 chars)...'
+                      ? 'Reply anonymously...'
                       : 'Sign in to join this thread...'
                   }
                   className="flex-1 bg-white dark:bg-zinc-950 border border-stone-300 dark:border-zinc-800 rounded-full px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none focus:border-zinc-500 dark:focus:border-zinc-600"

@@ -7,6 +7,7 @@ import type { PublicThought } from '@/lib/types'
 import type { FontId, SurfaceId } from '@/lib/surfaces'
 import { parseInlineFormat } from '@/lib/inlineFormat'
 import { drawLogoMark, getContrastInk } from '@/lib/logoMark'
+import { trackEvent } from '@/lib/tracking'
 
 const CANVAS_THEMES: Record<
   SurfaceId,
@@ -544,8 +545,11 @@ export default function ShareModal({
 
   async function handleCopyLink() {
     if (!thought) return
-    const url = `${window.location.origin}/t/${thought.id}`
+    const url = `${window.location.origin}/t/${thought.id}?ref=copy`
     await navigator.clipboard.writeText(url)
+    if (!thought.id.startsWith('dev-mock-')) {
+      trackEvent({ kind: 'share', thoughtId: thought.id, channel: 'copy_link' })
+    }
     setCopied(true)
     setTimeout(() => setCopied(false), 1800)
   }
@@ -563,21 +567,28 @@ export default function ShareModal({
       const file = new File([blob], `kyt-${thought.id.slice(0, 8)}.png`, {
         type: 'image/png',
       })
-      const shareUrl = `${window.location.origin}/t/${thought.id}`
+      const shareUrl = `${window.location.origin}/t/${thought.id}?ref=share`
+      const isMockThought = thought.id.startsWith('dev-mock-')
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],
-          title: 'kyt — key your thoughts',
+          title: 'kyt - key your thoughts',
           text: 'Vanishes in 24h. Drop yours before midnight:',
           url: shareUrl,
         })
+        if (!isMockThought) {
+          trackEvent({ kind: 'share', thoughtId: thought.id, channel: 'native_share' })
+        }
       } else {
         const link = document.createElement('a')
         link.download = `kyt-${thought.id.slice(0, 8)}.png`
         link.href = URL.createObjectURL(blob)
         link.click()
         URL.revokeObjectURL(link.href)
+        if (!isMockThought) {
+          trackEvent({ kind: 'share', thoughtId: thought.id, channel: 'download_png' })
+        }
       }
     } catch {
       // User dismissed native share sheet
@@ -605,7 +616,7 @@ export default function ShareModal({
           >
             <div className="flex items-center justify-between">
               <span className="font-mono text-xs uppercase tracking-widest text-zinc-600 dark:text-zinc-400">
-                9:16 Story Card
+                Share to Story
               </span>
               <button
                 type="button"
@@ -685,7 +696,11 @@ export default function ShareModal({
                 ) : (
                   <Download className="w-3.5 h-3.5" />
                 )}
-                {sharing ? 'preparing...' : 'story png'}
+                {sharing
+                  ? 'preparing...'
+                  : typeof navigator !== 'undefined' && 'share' in navigator
+                    ? 'share story'
+                    : 'save image'}
               </button>
             </div>
           </motion.div>

@@ -19,6 +19,7 @@ export async function GET() {
       'id, content, surface, font, frequency, echo_count, reply_count, is_live, created_at, cycles(cycle_number, prompt)'
     )
     .eq('author_id', user.id)
+    .is('deleted_at', null)
     .order('created_at', { ascending: false })
     .limit(500)
 

@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { trackEvent } from '@/lib/tracking'
 
 export default function SignInModal({
   open,
@@ -12,6 +13,16 @@ export default function SignInModal({
   onClose: () => void
 }) {
   const [loading, setLoading] = useState(false)
+  const wasOpenRef = useRef(false)
+
+  useEffect(() => {
+    if (open && !wasOpenRef.current) {
+      wasOpenRef.current = true
+      trackEvent({ kind: 'metric', event: 'sign_in_opened' })
+    } else if (!open) {
+      wasOpenRef.current = false
+    }
+  }, [open])
 
   if (!open) return null
 

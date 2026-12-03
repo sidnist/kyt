@@ -27,12 +27,13 @@ export async function DELETE(
   const admin = createAdminClient()
   const { error } = await admin
     .from('thoughts')
-    .delete()
+    .update({ deleted_at: new Date().toISOString() })
     .eq('id', id)
     .eq('author_id', user.id)
+    .is('deleted_at', null)
 
   if (error) {
-    console.error('[kyt] Failed to delete thought:', error)
+    console.error('[kyt] Failed to soft-delete thought:', error)
     return NextResponse.json({ error: 'Could not delete thought.' }, { status: 500 })
   }
 
