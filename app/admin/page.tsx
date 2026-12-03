@@ -326,7 +326,7 @@ export default async function AdminPage() {
     }
   }
 
-  // Aggregate 7-day link clicks by event_type, ref, and top 8 referrer_domain
+  // Aggregate 7-day link clicks by event_type, plus ref and top 8 referrer_domain on view events only
   const clicksByEvent: Record<string, number> = {}
   const clicksByRef: Record<string, number> = {}
   const clicksByDomain: Record<string, number> = {}
@@ -334,11 +334,13 @@ export default async function AdminPage() {
     if (typeof row.event_type === 'string') {
       clicksByEvent[row.event_type] = (clicksByEvent[row.event_type] ?? 0) + 1
     }
-    if (typeof row.ref === 'string') {
-      clicksByRef[row.ref] = (clicksByRef[row.ref] ?? 0) + 1
-    }
-    if (typeof row.referrer_domain === 'string' && row.referrer_domain) {
-      clicksByDomain[row.referrer_domain] = (clicksByDomain[row.referrer_domain] ?? 0) + 1
+    if (row.event_type === 'view') {
+      if (typeof row.ref === 'string') {
+        clicksByRef[row.ref] = (clicksByRef[row.ref] ?? 0) + 1
+      }
+      if (typeof row.referrer_domain === 'string' && row.referrer_domain) {
+        clicksByDomain[row.referrer_domain] = (clicksByDomain[row.referrer_domain] ?? 0) + 1
+      }
     }
   }
 
