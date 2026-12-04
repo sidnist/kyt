@@ -110,6 +110,7 @@ export default function KytShell({
   const [showAuth, setShowAuth] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
   const [infoOpenedManually, setInfoOpenedManually] = useState(false)
+  const [isFirstVisitInfo, setIsFirstVisitInfo] = useState(false)
   const [showComposer, setShowComposer] = useState(false)
   const [showActivity, setShowActivity] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -273,6 +274,7 @@ export default function KytShell({
 
     if (forceDevIntro) {
       setInfoOpenedManually(false)
+      setIsFirstVisitInfo(true)
       setShowInfo(true)
       return
     }
@@ -282,6 +284,7 @@ export default function KytShell({
     try {
       if (localStorage.getItem(INTRO_SEEN_KEY) !== '1') {
         setInfoOpenedManually(false)
+        setIsFirstVisitInfo(true)
         setShowInfo(true)
       }
     } catch {
@@ -340,6 +343,7 @@ export default function KytShell({
 
   function handleOpenInfoManually() {
     setInfoOpenedManually(true)
+    setIsFirstVisitInfo(false)
     setShowInfo(true)
   }
 
@@ -1117,6 +1121,7 @@ export default function KytShell({
         open={showInfo}
         isSignedIn={isSignedIn}
         openedManually={infoOpenedManually}
+        showWelcomeNote={isFirstVisitInfo}
         onClose={handleCloseInfo}
         onSignIn={handleInfoSignIn}
       />

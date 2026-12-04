@@ -33,12 +33,14 @@ export default function InfoModal({
   open,
   isSignedIn,
   openedManually,
+  showWelcomeNote = false,
   onClose,
   onSignIn,
 }: {
   open: boolean
   isSignedIn: boolean
   openedManually: boolean
+  showWelcomeNote?: boolean
   onClose: () => void
   onSignIn: () => void
 }) {
@@ -78,7 +80,7 @@ export default function InfoModal({
             exit={{ y: 24, opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[400px] max-h-[88dvh] overflow-y-auto bg-[#FAF9F6] dark:bg-[#0E0E11] border border-stone-300/90 dark:border-zinc-800 rounded-3xl p-6 space-y-5 shadow-2xl"
+            className="w-full max-w-[400px] max-h-[85dvh] overflow-y-auto bg-[#FAF9F6] dark:bg-[#0E0E11] border border-stone-300/90 dark:border-zinc-800 rounded-3xl p-6 space-y-5 shadow-2xl"
           >
             {/* Header */}
             <div className="space-y-3">
@@ -111,6 +113,18 @@ export default function InfoModal({
                 </p>
               </div>
             </div>
+
+            {/* First-visit maker note */}
+            {showWelcomeNote && (
+              <div className="rounded-2xl bg-[#F4F2EC] dark:bg-zinc-950/70 border border-stone-200/90 dark:border-zinc-800/80 px-4 py-3 space-y-2">
+                <p className="text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+                  hey, welcome to kyt. posting anything online feels weirdly permanent now, so i built a small corner of the internet where everything disappears every 24 hours. enjoy!
+                </p>
+                <p className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400 text-right">
+                  - sid
+                </p>
+              </div>
+            )}
 
             {/* 4 Key Points */}
             <div className="space-y-3">

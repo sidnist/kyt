@@ -83,13 +83,26 @@ export default function AboutPage() {
       </header>
 
       <article className="space-y-10 text-sm leading-relaxed">
-        <div className="space-y-3">
-          <p className="font-mono text-[11px] uppercase tracking-widest text-orange-600 dark:text-orange-400">
-            key your thoughts
-          </p>
-          <h1 className="text-2xl md:text-3xl font-bold text-zinc-950 dark:text-white tracking-tight">
-            About kyt
-          </h1>
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <p className="font-mono text-[11px] uppercase tracking-widest text-orange-600 dark:text-orange-400">
+              key your thoughts
+            </p>
+            <h1 className="text-2xl md:text-3xl font-bold text-zinc-950 dark:text-white tracking-tight">
+              About kyt
+            </h1>
+          </div>
+
+          {/* Maker Note */}
+          <aside className="rounded-2xl bg-[#F4F2EC] dark:bg-zinc-950/70 border border-stone-200/90 dark:border-zinc-800/80 p-5 space-y-2.5">
+            <p className="text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+              hey, welcome to kyt. posting anything online feels weirdly permanent now, so i built a small corner of the internet where everything disappears every 24 hours. enjoy!
+            </p>
+            <p className="font-mono text-xs text-zinc-500 dark:text-zinc-400 text-right">
+              - sid
+            </p>
+          </aside>
+
           <p className="text-base text-zinc-600 dark:text-zinc-400 leading-relaxed">
             kyt (short for <strong className="text-zinc-900 dark:text-white">key your thoughts</strong>) is an
             anonymous daily text board built for honest, low-pressure expression. There are no public
