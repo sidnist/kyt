@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUp, X } from 'lucide-react'
 import type { PublicThought } from '@/lib/types'
+import { useVisualViewport } from '@/lib/useVisualViewport'
 import FormattedText from './FormattedText'
 
 type PublicReply = {
@@ -35,6 +36,8 @@ function ReplyDrawerContent({
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const vv = useVisualViewport(true)
+  const keyboardOpen = Boolean(vv?.keyboardOpen)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -131,7 +134,12 @@ function ReplyDrawerContent({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 bg-black/45 dark:bg-black/80 backdrop-blur-sm flex items-end md:items-center justify-center md:p-6"
+      style={
+        vv
+          ? { top: vv.offsetTop, height: vv.height, bottom: 'auto' }
+          : undefined
+      }
+      className="fixed inset-0 z-50 bg-black/45 dark:bg-black/80 backdrop-blur-sm flex items-end md:items-center justify-center pt-[max(1rem,env(safe-area-inset-top))] md:p-6"
       onClick={onClose}
     >
       <motion.div
@@ -140,7 +148,7 @@ function ReplyDrawerContent({
         exit={{ y: 40, opacity: 0 }}
         transition={{ type: 'spring', damping: 28, stiffness: 320 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[430px] md:max-w-lg max-h-[82dvh] bg-[#FAF9F6] dark:bg-[#0E0E11] border-t md:border border-stone-300/90 dark:border-zinc-800 rounded-t-3xl md:rounded-3xl flex flex-col shadow-2xl overflow-hidden"
+        className="w-full max-w-[430px] md:max-w-lg max-h-full md:max-h-[82dvh] bg-[#FAF9F6] dark:bg-[#0E0E11] border-t md:border border-stone-300/90 dark:border-zinc-800 rounded-t-3xl md:rounded-3xl flex flex-col shadow-2xl overflow-hidden"
       >
         {/* Header */}
         <div className="px-5 py-4 border-b border-stone-200/90 dark:border-zinc-900 flex items-center justify-between">
@@ -168,7 +176,7 @@ function ReplyDrawerContent({
         </div>
 
         {/* Replies list */}
-        <div className="flex-1 min-w-0 overflow-y-auto px-5 py-4 space-y-3">
+        <div className="flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain px-5 py-4 space-y-3">
           {loading ? (
             <p className="text-xs font-mono text-zinc-500 text-center py-6">
               loading thread...
@@ -208,7 +216,13 @@ function ReplyDrawerContent({
         </div>
 
         {/* Reply composer */}
-        <div className="p-4 border-t border-stone-200/90 dark:border-zinc-900 space-y-2">
+        <div
+          className={`shrink-0 px-4 pt-3.5 border-t border-stone-200/90 dark:border-zinc-900 space-y-2 ${
+            keyboardOpen
+              ? 'pb-3'
+              : 'pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4'
+          }`}
+        >
           {error && (
             <p className="text-xs font-mono text-rose-700 dark:text-rose-400">{error}</p>
           )}
@@ -230,7 +244,7 @@ function ReplyDrawerContent({
                     ? 'Reply anonymously...'
                     : 'Sign in to join this thread...'
               }
-              className="flex-1 bg-white dark:bg-zinc-950 border border-stone-300 dark:border-zinc-800 rounded-full px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none focus:border-zinc-500 dark:focus:border-zinc-600 disabled:opacity-50"
+              className="flex-1 bg-white dark:bg-zinc-950 border border-stone-300 dark:border-zinc-800 rounded-full px-4 py-2.5 text-base md:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none focus:border-zinc-500 dark:focus:border-zinc-600 disabled:opacity-50"
             />
             <button
               type="button"

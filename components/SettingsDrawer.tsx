@@ -577,7 +577,7 @@ export default function SettingsDrawer({
                       value={deleteInput}
                       onChange={(e) => setDeleteInput(e.target.value)}
                       placeholder="Type DELETE"
-                      className="w-full rounded-xl bg-white border border-rose-300 text-zinc-900 placeholder:text-zinc-400 dark:bg-zinc-950 dark:border-rose-900/60 dark:text-zinc-100 dark:placeholder:text-zinc-600 px-3 py-2 font-mono text-xs outline-none"
+                      className="w-full rounded-xl bg-white border border-rose-300 text-zinc-900 placeholder:text-zinc-400 dark:bg-zinc-950 dark:border-rose-900/60 dark:text-zinc-100 dark:placeholder:text-zinc-600 px-3 py-2 font-mono text-base md:text-xs outline-none"
                     />
                     <div className="flex items-center gap-2">
                       <button

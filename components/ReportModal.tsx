@@ -176,7 +176,7 @@ function ReportModalContent({
               maxLength={REPORT_REASON_MAX_NOTE_LENGTH}
               disabled={submitting}
               placeholder="Optional details..."
-              className="w-full rounded-xl bg-white dark:bg-zinc-950 border border-stone-300 dark:border-zinc-800 px-3 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none focus:border-zinc-500 dark:focus:border-zinc-600 resize-none"
+              className="w-full rounded-xl bg-white dark:bg-zinc-950 border border-stone-300 dark:border-zinc-800 px-3 py-2 text-base md:text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none focus:border-zinc-500 dark:focus:border-zinc-600 resize-none"
             />
             <div className="flex justify-end font-mono text-[10px] text-zinc-500">
               {details.length}/{REPORT_REASON_MAX_NOTE_LENGTH}

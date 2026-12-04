@@ -1537,7 +1537,7 @@ export default function AdminConsole({
                 placeholder={
                   'What is a quiet win nobody noticed this week?\nWhat advice sounds smart until you actually try it?'
                 }
-                className="w-full rounded-xl bg-[#FAF9F6] dark:bg-zinc-950 border border-stone-300 dark:border-zinc-800 p-3 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none focus:border-zinc-500 dark:focus:border-zinc-600 resize-y"
+                className="w-full rounded-xl bg-[#FAF9F6] dark:bg-zinc-950 border border-stone-300 dark:border-zinc-800 p-3 text-base md:text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-600 outline-none focus:border-zinc-500 dark:focus:border-zinc-600 resize-y"
               />
 
               <button
