@@ -5,6 +5,7 @@ import { AnimatePresence, motion, type PanInfo } from 'framer-motion'
 import { Bell, Heart, MessageCircle, Sparkles, Trophy, X } from 'lucide-react'
 import { findSkinForNotificationTitle } from '@/lib/unlocks'
 import type { ActivityItem } from '@/lib/types'
+import BrandLoader from './BrandLoader'
 
 function timeAgo(iso: string) {
   const mins = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000))
@@ -33,6 +34,7 @@ function getServerCoarsePointer() {
 export default function ActivityDrawer({
   open,
   items,
+  loading = false,
   onClose,
   onMarkedRead,
   onSelectThought,
@@ -42,6 +44,7 @@ export default function ActivityDrawer({
 }: {
   open: boolean
   items: ActivityItem[]
+  loading?: boolean
   onClose: () => void
   onMarkedRead: () => void
   onSelectThought: (thoughtId: string) => void
@@ -136,7 +139,9 @@ export default function ActivityDrawer({
             </div>
 
             <div className="flex-1 min-w-0 overflow-y-auto px-5 py-4">
-              {items.length === 0 ? (
+              {loading && items.length === 0 ? (
+                <BrandLoader fullScreen={false} label="loading..." />
+              ) : items.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-stone-300 dark:border-zinc-800 bg-white/60 dark:bg-transparent p-8 text-center space-y-1.5">
                   <p className="font-mono text-xs uppercase tracking-widest text-zinc-500">
                     All quiet

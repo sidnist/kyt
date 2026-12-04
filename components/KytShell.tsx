@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -38,7 +39,7 @@ import {
   type FrequencyId,
 } from '@/lib/frequencies'
 import { computeThoughtTags } from '@/lib/tags'
-import type { UnlockStatus } from '@/lib/unlocks'
+import { EMPTY_UNLOCK_STATUS, type UnlockStatus } from '@/lib/unlocks'
 import type {
   ActivityItem,
   Cycle,
@@ -47,23 +48,34 @@ import type {
   UserSettings,
   VaultThought,
 } from '@/lib/types'
-import SignInModal from './SignInModal'
 import InfoModal from './InfoModal'
 import LogoMark from './LogoMark'
+import BrandLoader from './BrandLoader'
 import CycleCountdown from './CycleCountdown'
-import ComposerDrawer from './ComposerDrawer'
 import ThoughtCard from './ThoughtCard'
 import MasonryColumns, { estimateThoughtHeight } from './MasonryColumns'
-import ReplyDrawer from './ReplyDrawer'
-import VaultView from './VaultView'
-import ShareModal from './ShareModal'
-import ReportModal, { type ReportTarget } from './ReportModal'
+import type { ReportTarget } from './ReportModal'
 import InstallPromptBanner, { IosInstallSheet } from './InstallPromptBanner'
-import ActivityDrawer from './ActivityDrawer'
-import SettingsDrawer from './SettingsDrawer'
+
+const VaultView = dynamic(() => import('./VaultView'), {
+  ssr: false,
+  loading: () => <BrandLoader fullScreen={false} label="opening vault" />,
+})
+const ComposerDrawer = dynamic(() => import('./ComposerDrawer'), { ssr: false })
+const ReplyDrawer = dynamic(() => import('./ReplyDrawer'), { ssr: false })
+const SettingsDrawer = dynamic(() => import('./SettingsDrawer'), { ssr: false })
+const ActivityDrawer = dynamic(() => import('./ActivityDrawer'), { ssr: false })
+const ShareModal = dynamic(() => import('./ShareModal'), { ssr: false })
+const ReportModal = dynamic(() => import('./ReportModal'), { ssr: false })
+const SignInModal = dynamic(() => import('./SignInModal'), { ssr: false })
 
 const INTRO_SEEN_KEY = 'kyt-intro-seen'
 const VAULT_REFRESH_COOLDOWN_MS = 5 * 60_000
+const FALLBACK_SETTINGS: UserSettings = {
+  default_surface: 'obsidian',
+  default_font: 'clean',
+  sound_on: true,
+}
 
 export default function KytShell({
   initialCycle,
@@ -97,26 +109,48 @@ export default function KytShell({
   const [reloadingFromMode, setReloadingFromMode] = useState<FeedReloadPillMode>(null)
   const [thoughts, setThoughts] = useState<PublicThought[]>(initialThoughts)
   const [vaultThoughts, setVaultThoughts] = useState<VaultThought[]>(initialVault)
+  const [survivors, setSurvivors] = useState<Survivor[]>(initialSurvivors)
+  const [vaultLoaded, setVaultLoaded] = useState(
+    initialVault.length > 0 || initialSurvivors.length > 0
+  )
+  const [loadingVault, setLoadingVault] = useState(false)
   const [remainingInCycle, setRemainingInCycle] = useState<number | null>(
     initialRemainingInCycle
   )
   const [settings, setSettings] = useState<UserSettings>(initialSettings)
   const [activity, setActivity] = useState<ActivityItem[]>(initialActivity)
   const [currentUnlocks, setCurrentUnlocks] = useState<UnlockStatus>(unlockStatus)
+  const [hydratingMeState, setHydratingMeState] = useState(
+    () =>
+      isSignedIn &&
+      !(
+        process.env.NODE_ENV === 'development' &&
+        (initialThoughts.some((t) => t.id.startsWith('dev-mock-')) ||
+          initialActivity.some((a) => a.id.startsWith('dev-mock-')))
+      )
+  )
+  const [loadingActivity, setLoadingActivity] = useState(false)
   const [activeTab, setActiveTab] = useState<'feed' | 'vault'>('feed')
   const [activeFilter, setActiveFilter] = useState<FeedFilter>('all')
   const [composerFrequency, setComposerFrequency] = useState<FrequencyId>('daily-prompt')
   const [sortBy, setSortBy] = useState<'fresh' | 'top'>('fresh')
   const [showAuth, setShowAuth] = useState(false)
+  const [authMounted, setAuthMounted] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
   const [infoOpenedManually, setInfoOpenedManually] = useState(false)
   const [isFirstVisitInfo, setIsFirstVisitInfo] = useState(false)
   const [showComposer, setShowComposer] = useState(false)
+  const [composerMounted, setComposerMounted] = useState(false)
   const [showActivity, setShowActivity] = useState(false)
+  const [activityMounted, setActivityMounted] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [settingsMounted, setSettingsMounted] = useState(false)
   const [activeThread, setActiveThread] = useState<PublicThought | null>(null)
+  const [replyMounted, setReplyMounted] = useState(false)
   const [shareThought, setShareThought] = useState<PublicThought | null>(null)
+  const [shareMounted, setShareMounted] = useState(false)
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
+  const [reportMounted, setReportMounted] = useState(false)
   const [reportedIds, setReportedIds] = useState<Record<string, true>>({})
   const [introCompleted, setIntroCompleted] = useState(false)
   const [hasWaitedForInstall, setHasWaitedForInstall] = useState(false)
@@ -124,35 +158,85 @@ export default function KytShell({
   const [showIosInstallGuide, setShowIosInstallGuide] = useState(false)
   const wipeRefreshed = useRef(false)
   const lastVaultRefreshAtRef = useRef<number>(0)
+  const vaultFetchInFlightRef = useRef(false)
+  const userModifiedSettingsRef = useRef(false)
+  const prevCycleIdRef = useRef<number | null>(initialCycle?.id ?? null)
   const installPrompt = useInstallPrompt()
+
+  const isDevMock =
+    process.env.NODE_ENV === 'development' &&
+    (thoughts.some((t) => t.id.startsWith('dev-mock-')) ||
+      activity.some((a) => a.id.startsWith('dev-mock-')))
 
   useEffect(() => {
     setThoughts(initialThoughts)
   }, [initialThoughts])
 
   useEffect(() => {
-    setVaultThoughts(initialVault)
-  }, [initialVault])
-
-  useEffect(() => {
-    setRemainingInCycle(initialRemainingInCycle)
-  }, [initialRemainingInCycle])
-
-  useEffect(() => {
-    setSettings(initialSettings)
-  }, [initialSettings])
-
-  useEffect(() => {
-    setActivity(initialActivity)
-  }, [initialActivity])
-
-  useEffect(() => {
-    setCurrentUnlocks(unlockStatus)
-  }, [unlockStatus])
-
-  useEffect(() => {
     wipeRefreshed.current = false
   }, [initialCycle?.ends_at])
+
+  // Non-blocking hydration of signed-in state (settings, notifications, unlocks, cycle quota)
+  useEffect(() => {
+    const cycleChanged = prevCycleIdRef.current !== (initialCycle?.id ?? null)
+    prevCycleIdRef.current = initialCycle?.id ?? null
+    if (cycleChanged) {
+      lastVaultRefreshAtRef.current = 0
+      setVaultLoaded(false)
+    }
+
+    if (!isSignedIn) {
+      setHydratingMeState(false)
+      setVaultThoughts([])
+      setVaultLoaded(false)
+      lastVaultRefreshAtRef.current = 0
+      setRemainingInCycle(null)
+      setSettings(FALLBACK_SETTINGS)
+      if (!isDevMock) {
+        setActivity([])
+      }
+      setCurrentUnlocks(EMPTY_UNLOCK_STATUS)
+      return
+    }
+
+    if (isDevMock) {
+      setHydratingMeState(false)
+      return
+    }
+
+    const controller = new AbortController()
+    setHydratingMeState(true)
+
+    fetch('/api/me/state', { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || controller.signal.aborted) return
+        if (!userModifiedSettingsRef.current && data.settings) {
+          setSettings(data.settings)
+        }
+        if (Array.isArray(data.activity)) {
+          setActivity(data.activity)
+        }
+        if (data.unlockStatus) {
+          setCurrentUnlocks(data.unlockStatus)
+        }
+        if (typeof data.remainingInCycle === 'number') {
+          setRemainingInCycle(data.remainingInCycle)
+        }
+      })
+      .catch(() => {
+        // Keep safe defaults if offline or aborted
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setHydratingMeState(false)
+        }
+      })
+
+    return () => {
+      controller.abort()
+    }
+  }, [isSignedIn, isDevMock, initialCycle?.id])
 
   const handleCycleWipe = useCallback(() => {
     if (wipeRefreshed.current) return
@@ -224,17 +308,53 @@ export default function KytShell({
     !hasOpenOverlay &&
     !visiblePillMode
 
+  const loadVault = useCallback(
+    async (force = false) => {
+      if (vaultFetchInFlightRef.current) return
+      const now = Date.now()
+      if (
+        !force &&
+        vaultLoaded &&
+        now - lastVaultRefreshAtRef.current < VAULT_REFRESH_COOLDOWN_MS
+      ) {
+        return
+      }
+
+      vaultFetchInFlightRef.current = true
+      if (!vaultLoaded) {
+        setLoadingVault(true)
+      }
+
+      try {
+        const res = await fetch('/api/vault')
+        if (res.ok) {
+          const data = await res.json()
+          if (Array.isArray(data.vault)) {
+            setVaultThoughts(data.vault)
+          }
+          if (Array.isArray(data.survivors)) {
+            setSurvivors(data.survivors)
+          }
+          setVaultLoaded(true)
+          lastVaultRefreshAtRef.current = Date.now()
+        }
+      } catch {
+        // Keep existing cached vault state if offline
+      } finally {
+        vaultFetchInFlightRef.current = false
+        setLoadingVault(false)
+      }
+    },
+    [vaultLoaded]
+  )
+
   function handleSwitchTab(nextTab: 'feed' | 'vault') {
     if (nextTab !== activeTab) {
       resetOnTabSwitch()
     }
     setActiveTab(nextTab)
     if (nextTab === 'vault') {
-      const now = Date.now()
-      if (now - lastVaultRefreshAtRef.current >= VAULT_REFRESH_COOLDOWN_MS) {
-        lastVaultRefreshAtRef.current = now
-        router.refresh()
-      }
+      void loadVault()
     }
   }
 
@@ -260,11 +380,6 @@ export default function KytShell({
     trackEvent({ kind: 'metric', event: 'daily_prompt_clicked' })
     openComposer('daily-prompt')
   }
-
-  const isDevMock =
-    process.env.NODE_ENV === 'development' &&
-    (thoughts.some((t) => t.id.startsWith('dev-mock-')) ||
-      activity.some((a) => a.id.startsWith('dev-mock-')))
 
   useEffect(() => {
     const forceDevIntro =
@@ -347,11 +462,36 @@ export default function KytShell({
     setShowInfo(true)
   }
 
+  function openAuthModal() {
+    setAuthMounted(true)
+    setShowAuth(true)
+  }
+
+  function openSettingsDrawer() {
+    setSettingsMounted(true)
+    setShowSettings(true)
+  }
+
+  function openThread(selected: PublicThought) {
+    setReplyMounted(true)
+    setActiveThread(selected)
+  }
+
+  function openShare(selected: PublicThought) {
+    setShareMounted(true)
+    setShareThought(selected)
+  }
+
+  function openReport(target: ReportTarget) {
+    setReportMounted(true)
+    setReportTarget(target)
+  }
+
   function handleInfoSignIn() {
     markIntroSeen()
     setIntroCompleted(true)
     setShowInfo(false)
-    setShowAuth(true)
+    openAuthModal()
   }
 
   function handleNativeInstall() {
@@ -398,7 +538,7 @@ export default function KytShell({
 
   function requireAuth(action: () => void) {
     if (!isSignedIn) {
-      setShowAuth(true)
+      openAuthModal()
       return
     }
     action()
@@ -409,13 +549,16 @@ export default function KytShell({
       freq ?? (activeFilter === 'all' ? 'daily-prompt' : activeFilter)
     requireAuth(() => {
       setComposerFrequency(targetFreq)
+      setComposerMounted(true)
       setShowComposer(true)
     })
   }
 
   async function handleOpenActivity() {
+    setActivityMounted(true)
     setShowActivity(true)
     if (isDevMock) return
+    setLoadingActivity(true)
     try {
       const res = await fetch('/api/notifications')
       if (res.ok) {
@@ -426,6 +569,8 @@ export default function KytShell({
       }
     } catch {
       // Keep existing activity list if offline
+    } finally {
+      setLoadingActivity(false)
     }
   }
 
@@ -477,13 +622,14 @@ export default function KytShell({
     setShowActivity(false)
     if (liveMatch) {
       setActiveTab('feed')
-      setActiveThread(liveMatch)
+      openThread(liveMatch)
     } else {
-      setActiveTab('vault')
+      handleSwitchTab('vault')
     }
   }
 
   function handleToggleSound() {
+    userModifiedSettingsRef.current = true
     const next: UserSettings = { ...settings, sound_on: !settings.sound_on }
     setSettings(next)
     if (isSignedIn) {
@@ -495,8 +641,14 @@ export default function KytShell({
     }
   }
 
+  function handleSettingsChange(next: UserSettings) {
+    userModifiedSettingsRef.current = true
+    setSettings(next)
+  }
+
   async function handleSignOut() {
     setShowSettings(false)
+    userModifiedSettingsRef.current = false
     const supabase = createClient()
     await supabase.auth.signOut()
     router.refresh()
@@ -659,13 +811,14 @@ export default function KytShell({
           {isSignedIn ? (
             <>
               {isAdmin && (
-                <a
+                <Link
                   href="/admin"
+                  prefetch={false}
                   className="mb-2 w-full px-3 py-2.5 rounded-xl bg-amber-500/15 border border-amber-600/35 text-amber-900 hover:bg-amber-500/25 dark:bg-amber-500/10 dark:border-amber-500/30 dark:text-amber-300 dark:hover:bg-amber-500/20 flex items-center justify-center gap-2 font-mono text-xs transition"
                 >
                   <Shield className="w-3.5 h-3.5" />
                   admin console
-                </a>
+                </Link>
               )}
               <div className="grid grid-cols-2 gap-2 font-mono text-xs">
                 <button
@@ -681,7 +834,7 @@ export default function KytShell({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowSettings(true)}
+                  onClick={openSettingsDrawer}
                   className="px-3 py-2.5 rounded-xl bg-white border border-stone-200 text-zinc-700 hover:text-zinc-950 hover:border-stone-300 dark:bg-zinc-950 dark:border-zinc-800 dark:text-zinc-300 dark:hover:text-white dark:hover:border-zinc-700 flex items-center justify-center gap-2 transition cursor-pointer"
                 >
                   <Settings className="w-3.5 h-3.5" />
@@ -706,7 +859,7 @@ export default function KytShell({
               )}
               <button
                 type="button"
-                onClick={() => setShowAuth(true)}
+                onClick={openAuthModal}
                 className="w-full py-2.5 rounded-xl bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-mono text-xs font-semibold transition cursor-pointer"
               >
                 sign in with google
@@ -717,15 +870,15 @@ export default function KytShell({
           <footer className="mt-4 pt-3 border-t border-stone-200/90 dark:border-zinc-900/80 flex items-center justify-between font-mono text-[10px] text-zinc-500 dark:text-zinc-600">
             <span>© {new Date().getFullYear()} kyt</span>
             <div className="flex items-center gap-1.5">
-              <Link href="/about" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
+              <Link href="/about" prefetch={false} className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
                 about
               </Link>
               <span>·</span>
-              <Link href="/privacy" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
+              <Link href="/privacy" prefetch={false} className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
                 privacy
               </Link>
               <span>·</span>
-              <Link href="/terms" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
+              <Link href="/terms" prefetch={false} className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
                 terms
               </Link>
               <div className="flex items-center gap-1 ml-0.5">
@@ -792,13 +945,14 @@ export default function KytShell({
             {isSignedIn ? (
               <>
                 {isAdmin && (
-                  <a
+                  <Link
                     href="/admin"
+                    prefetch={false}
                     className="p-2 rounded-full bg-amber-500/15 border border-amber-600/35 text-amber-900 hover:bg-amber-500/25 dark:bg-amber-500/15 dark:border-amber-500/30 dark:text-amber-300 dark:hover:text-amber-200 transition"
                     aria-label="Open admin console"
                   >
                     <Shield className="w-3.5 h-3.5" />
-                  </a>
+                  </Link>
                 )}
                 <button
                   type="button"
@@ -813,7 +967,7 @@ export default function KytShell({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowSettings(true)}
+                  onClick={openSettingsDrawer}
                   className="p-2 rounded-full bg-white dark:bg-zinc-900/80 border border-stone-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white transition cursor-pointer"
                   aria-label="Open settings"
                 >
@@ -836,7 +990,7 @@ export default function KytShell({
                   </button>
                 )}
                 <button
-                  onClick={() => setShowAuth(true)}
+                  onClick={openAuthModal}
                   className="text-xs font-mono px-3 py-1.5 rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 font-medium transition cursor-pointer"
                 >
                   sign in
@@ -1038,9 +1192,9 @@ export default function KytShell({
                     tag={thoughtTags.get(t.id) ?? null}
                     isReported={Boolean(reportedIds[t.id])}
                     onRequireAuth={requireAuth}
-                    onOpenReplies={(selected) => setActiveThread(selected)}
-                    onShare={(selected) => setShareThought(selected)}
-                    onReport={(selected) => setReportTarget({ thoughtId: selected.id })}
+                    onOpenReplies={openThread}
+                    onShare={openShare}
+                    onReport={(selected) => openReport({ thoughtId: selected.id })}
                     onEchoChange={handleEchoChange}
                     onDelete={handleVaultDelete}
                     onBlocked={(id) => {
@@ -1051,12 +1205,14 @@ export default function KytShell({
                 )}
               />
             )
+          ) : loadingVault && !vaultLoaded ? (
+            <BrandLoader fullScreen={false} label="opening vault" />
           ) : (
             <VaultView
               isSignedIn={isSignedIn}
               vaultThoughts={vaultThoughts}
-              survivors={initialSurvivors}
-              onOpenAuth={() => setShowAuth(true)}
+              survivors={survivors}
+              onOpenAuth={openAuthModal}
               onDeleted={handleVaultDelete}
             />
           )}
@@ -1064,15 +1220,15 @@ export default function KytShell({
           <footer className="lg:hidden pt-6 pb-2 flex items-center justify-center gap-2.5 font-mono text-[10px] text-zinc-500 dark:text-zinc-600">
             <span>© {new Date().getFullYear()} kyt</span>
             <span>·</span>
-            <Link href="/about" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
+            <Link href="/about" prefetch={false} className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
               about
             </Link>
             <span>·</span>
-            <Link href="/privacy" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
+            <Link href="/privacy" prefetch={false} className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
               privacy
             </Link>
             <span>·</span>
-            <Link href="/terms" className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
+            <Link href="/terms" prefetch={false} className="hover:text-zinc-900 dark:hover:text-zinc-300 transition">
               terms
             </Link>
           </footer>
@@ -1115,7 +1271,9 @@ export default function KytShell({
         </button>
       </nav>
 
-      <SignInModal open={showAuth} onClose={() => setShowAuth(false)} />
+      {authMounted && (
+        <SignInModal open={showAuth} onClose={() => setShowAuth(false)} />
+      )}
 
       <InfoModal
         open={showInfo}
@@ -1126,79 +1284,90 @@ export default function KytShell({
         onSignIn={handleInfoSignIn}
       />
 
-      <ComposerDrawer
-        open={showComposer}
-        defaultFrequency={composerFrequency}
-        defaultSurface={settings.default_surface}
-        defaultFont={settings.default_font}
-        unlockStatus={currentUnlocks}
-        soundOn={settings.sound_on}
-        remainingInCycle={remainingInCycle}
-        onClose={() => setShowComposer(false)}
-        onToggleSound={handleToggleSound}
-        onCreated={handleThoughtCreated}
-        onRemainingChange={setRemainingInCycle}
-      />
+      {composerMounted && (
+        <ComposerDrawer
+          open={showComposer}
+          defaultFrequency={composerFrequency}
+          defaultSurface={settings.default_surface}
+          defaultFont={settings.default_font}
+          unlockStatus={currentUnlocks}
+          soundOn={settings.sound_on}
+          remainingInCycle={remainingInCycle}
+          onClose={() => setShowComposer(false)}
+          onToggleSound={handleToggleSound}
+          onCreated={handleThoughtCreated}
+          onRemainingChange={setRemainingInCycle}
+        />
+      )}
 
-      <ReplyDrawer
-        thought={activeThread}
-        isSignedIn={isSignedIn}
-        onClose={() => setActiveThread(null)}
-        onRequireAuth={requireAuth}
-        onReplyCountChange={(thoughtId, count) => {
-          setThoughts((prev) =>
-            prev.map((item) =>
-              item.id === thoughtId ? { ...item, reply_count: count } : item
+      {replyMounted && (
+        <ReplyDrawer
+          thought={activeThread}
+          isSignedIn={isSignedIn}
+          onClose={() => setActiveThread(null)}
+          onRequireAuth={requireAuth}
+          onReplyCountChange={(thoughtId, count) => {
+            setThoughts((prev) =>
+              prev.map((item) =>
+                item.id === thoughtId ? { ...item, reply_count: count } : item
+              )
             )
-          )
-          setVaultThoughts((prev) =>
-            prev.map((item) =>
-              item.id === thoughtId ? { ...item, reply_count: count } : item
+            setVaultThoughts((prev) =>
+              prev.map((item) =>
+                item.id === thoughtId ? { ...item, reply_count: count } : item
+              )
             )
-          )
-        }}
-      />
+          }}
+        />
+      )}
 
-      <ShareModal
-        thought={shareThought}
-        cycleNumber={initialCycle?.cycle_number ?? 1}
-        promptText={
-          shareThought &&
-          shareThought.frequency === 'daily-prompt' &&
-          thoughts.some((item) => item.id === shareThought.id)
-            ? initialCycle?.prompt ?? null
-            : null
-        }
-        onClose={() => setShareThought(null)}
-      />
+      {shareMounted && (
+        <ShareModal
+          thought={shareThought}
+          cycleNumber={initialCycle?.cycle_number ?? 1}
+          promptText={
+            shareThought &&
+            shareThought.frequency === 'daily-prompt' &&
+            thoughts.some((item) => item.id === shareThought.id)
+              ? initialCycle?.prompt ?? null
+              : null
+          }
+          onClose={() => setShareThought(null)}
+        />
+      )}
 
-      <ReportModal
-        open={Boolean(reportTarget)}
-        target={reportTarget}
-        onClose={() => setReportTarget(null)}
-        onSubmitted={(submitted) => {
-          setReportedIds((prev) => ({ ...prev, [submitted.thoughtId]: true }))
-          setReportTarget(null)
-        }}
-      />
+      {reportMounted && (
+        <ReportModal
+          open={Boolean(reportTarget)}
+          target={reportTarget}
+          onClose={() => setReportTarget(null)}
+          onSubmitted={(submitted) => {
+            setReportedIds((prev) => ({ ...prev, [submitted.thoughtId]: true }))
+            setReportTarget(null)
+          }}
+        />
+      )}
 
-      <ActivityDrawer
-        open={showActivity}
-        items={activity}
-        onClose={() => setShowActivity(false)}
-        onMarkedRead={handleMarkedRead}
-        onSelectThought={handleSelectNotificationThought}
-        onDismiss={handleDismissNotification}
-        onClearAll={handleClearAllNotifications}
-        onSelectSkin={
-          isSignedIn
-            ? () => {
-                setShowActivity(false)
-                setShowSettings(true)
-              }
-            : undefined
-        }
-      />
+      {activityMounted && (
+        <ActivityDrawer
+          open={showActivity}
+          items={activity}
+          loading={hydratingMeState || loadingActivity}
+          onClose={() => setShowActivity(false)}
+          onMarkedRead={handleMarkedRead}
+          onSelectThought={handleSelectNotificationThought}
+          onDismiss={handleDismissNotification}
+          onClearAll={handleClearAllNotifications}
+          onSelectSkin={
+            isSignedIn
+              ? () => {
+                  setShowActivity(false)
+                  openSettingsDrawer()
+                }
+              : undefined
+          }
+        />
+      )}
 
       <InstallPromptBanner
         visible={showInstallBanner}
@@ -1218,23 +1387,25 @@ export default function KytShell({
         }}
       />
 
-      <SettingsDrawer
-        open={showSettings}
-        userEmail={userEmail}
-        settings={settings}
-        unlockStatus={currentUnlocks}
-        canShowInstall={installPrompt.canShowInSettings}
-        installPlatformMode={installPrompt.platformMode}
-        onInstallAction={handleSettingsInstall}
-        onClose={() => setShowSettings(false)}
-        onSettingsChange={setSettings}
-        onSignOut={handleSignOut}
-        onUnblocked={() => router.refresh()}
-        onAccountDeleted={() => {
-          setShowSettings(false)
-          router.refresh()
-        }}
-      />
+      {settingsMounted && (
+        <SettingsDrawer
+          open={showSettings}
+          userEmail={userEmail}
+          settings={settings}
+          unlockStatus={currentUnlocks}
+          canShowInstall={installPrompt.canShowInSettings}
+          installPlatformMode={installPrompt.platformMode}
+          onInstallAction={handleSettingsInstall}
+          onClose={() => setShowSettings(false)}
+          onSettingsChange={handleSettingsChange}
+          onSignOut={handleSignOut}
+          onUnblocked={() => router.refresh()}
+          onAccountDeleted={() => {
+            setShowSettings(false)
+            router.refresh()
+          }}
+        />
+      )}
     </div>
   )
 }

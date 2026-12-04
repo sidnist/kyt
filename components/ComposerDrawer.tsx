@@ -89,11 +89,8 @@ function ComposerDrawerContent({
   )
 
   const [frequency, setFrequency] = useState<FrequencyId>(defaultFrequency)
-  const [surfaceIdx, setSurfaceIdx] = useState(() => {
-    const idx = surfaces.findIndex((s) => s.id === defaultSurface)
-    return idx >= 0 ? idx : 0
-  })
-  const [font, setFont] = useState<FontId>(defaultFont)
+  const [pickedSurfaceId, setPickedSurfaceId] = useState<SurfaceId | null>(null)
+  const [pickedFont, setPickedFont] = useState<FontId | null>(null)
   const [showSkinsMenu, setShowSkinsMenu] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -118,9 +115,12 @@ function ComposerDrawerContent({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [showSkinsMenu, onClose])
 
-  const safeIdx = surfaceIdx >= 0 && surfaceIdx < surfaces.length ? surfaceIdx : 0
+  const desiredSurfaceId = pickedSurfaceId ?? defaultSurface
+  const resolvedIdx = surfaces.findIndex((s) => s.id === desiredSurfaceId)
+  const safeIdx = resolvedIdx >= 0 ? resolvedIdx : 0
   const currentSurface = surfaces[safeIdx]
   const surface = currentSurface.id
+  const font = pickedFont ?? defaultFont
   const styles = SURFACE_STYLES[surface]
   const freqConfig = FREQUENCY_MAP[frequency] ?? FREQUENCY_MAP['daily-prompt']
 
@@ -166,14 +166,15 @@ function ComposerDrawerContent({
 
   function cycleSurface(delta: number) {
     playClick(520)
-    setSurfaceIdx((prev) => (prev + delta + surfaces.length) % surfaces.length)
+    const nextIdx = (safeIdx + delta + surfaces.length) % surfaces.length
+    setPickedSurfaceId(surfaces[nextIdx].id)
   }
 
   function handleSelectRareSkin(skinId: SurfaceId) {
     const idx = surfaces.findIndex((s) => s.id === skinId)
     if (idx < 0) return
     playClick(600)
-    setSurfaceIdx(idx)
+    setPickedSurfaceId(skinId)
     setShowSkinsMenu(false)
   }
 
@@ -483,7 +484,7 @@ function ComposerDrawerContent({
                           type="button"
                           onClick={() => {
                             playClick(520)
-                            setSurfaceIdx(idx)
+                            setPickedSurfaceId(s.id)
                           }}
                           className={`shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono border transition cursor-pointer ${
                             idx === safeIdx
@@ -545,7 +546,7 @@ function ComposerDrawerContent({
                         type="button"
                         onClick={() => {
                           playClick(620)
-                          setFont(f.id)
+                          setPickedFont(f.id)
                         }}
                         className={`px-2.5 py-1.5 rounded-lg text-xs font-mono border transition cursor-pointer ${
                           font === f.id

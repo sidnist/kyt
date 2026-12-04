@@ -69,12 +69,14 @@ export default function TermsPage() {
         <div className="flex items-center gap-4 font-mono text-xs text-zinc-500">
           <Link
             href="/about"
+            prefetch={false}
             className="hover:text-zinc-900 dark:hover:text-zinc-200 transition"
           >
             about
           </Link>
           <Link
             href="/privacy"
+            prefetch={false}
             className="hover:text-zinc-900 dark:hover:text-zinc-200 transition"
           >
             privacy policy
@@ -373,7 +375,7 @@ export default function TermsPage() {
           <h2 className="text-lg font-semibold text-zinc-950 dark:text-white">9. Privacy Policy</h2>
           <p>
             We care about data privacy and security. Please review our Privacy Policy:{' '}
-            <Link href="/privacy" className="text-orange-600 dark:text-orange-400 hover:underline">
+            <Link href="/privacy" prefetch={false} className="text-orange-600 dark:text-orange-400 hover:underline">
               https://kyt.today/privacy
             </Link>
             . By using the Services, you agree to be bound by our Privacy Policy, which is

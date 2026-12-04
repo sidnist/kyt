@@ -97,12 +97,14 @@ export default function PrivacyPage() {
         <div className="flex items-center gap-4 font-mono text-xs text-zinc-500">
           <Link
             href="/about"
+            prefetch={false}
             className="hover:text-zinc-900 dark:hover:text-zinc-200 transition"
           >
             about
           </Link>
           <Link
             href="/terms"
+            prefetch={false}
             className="hover:text-zinc-900 dark:hover:text-zinc-200 transition"
           >
             terms of service

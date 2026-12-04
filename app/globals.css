@@ -97,3 +97,64 @@ html.dark body {
     inset 0 -1px 0 rgba(255, 255, 255, 0.06),
     0 10px 30px -15px rgba(255, 255, 255, 0.12);
 }
+
+/* Native splash loader animations */
+@keyframes kyt-loader-beam {
+  0% {
+    transform: translate3d(-110%, 0, 0);
+  }
+  100% {
+    transform: translate3d(320%, 0, 0);
+  }
+}
+
+@keyframes kyt-loader-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes kyt-loader-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.kyt-loader-beam {
+  animation: kyt-loader-beam 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.kyt-loader-breathe {
+  animation: kyt-loader-breathe 2.6s ease-in-out infinite;
+  will-change: opacity, transform;
+}
+
+.kyt-loader-blink {
+  animation: kyt-loader-blink 1s step-end infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kyt-loader-beam,
+  .kyt-loader-breathe,
+  .kyt-loader-blink {
+    animation: none;
+  }
+
+  .kyt-loader-beam {
+    width: 100%;
+    transform: none;
+    opacity: 0.45;
+  }
+}

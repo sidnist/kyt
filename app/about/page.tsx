@@ -69,12 +69,14 @@ export default function AboutPage() {
         <div className="flex items-center gap-4 font-mono text-xs text-zinc-500">
           <Link
             href="/privacy"
+            prefetch={false}
             className="hover:text-zinc-900 dark:hover:text-zinc-200 transition"
           >
             privacy
           </Link>
           <Link
             href="/terms"
+            prefetch={false}
             className="hover:text-zinc-900 dark:hover:text-zinc-200 transition"
           >
             terms
@@ -210,11 +212,11 @@ export default function AboutPage() {
             Signing in with Google is used only to keep spam off the board, enforce fair daily
             posting limits, and connect you to your private Vault. Your name, email, and account
             identity are never shown on the public board, in replies, or on shared cards. Read our{' '}
-            <Link href="/privacy" className="text-orange-600 dark:text-orange-400 hover:underline">
+            <Link href="/privacy" prefetch={false} className="text-orange-600 dark:text-orange-400 hover:underline">
               Privacy Policy
             </Link>{' '}
             and{' '}
-            <Link href="/terms" className="text-orange-600 dark:text-orange-400 hover:underline">
+            <Link href="/terms" prefetch={false} className="text-orange-600 dark:text-orange-400 hover:underline">
               Terms of Service
             </Link>{' '}
             for full details.
