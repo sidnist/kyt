@@ -97,7 +97,7 @@ Tags are derived dynamically on the client across the full live cycle (max 1 tag
 
 ## Tech Stack
 
-- **Framework**: [Next.js 16](https://nextjs.org) (App Router, Turbopack, `next/og` dynamic Open Graph images, PWA manifest)
+- **Framework**: [Next.js 16](https://nextjs.org) (App Router, Turbopack, `next/og` Open Graph images, PWA manifest, static SEO routes & JSON-LD)
 - **UI & Motion**: [React 19](https://react.dev), [Tailwind CSS v4](https://tailwindcss.com) (zero-flash Dark / Light mode), [Framer Motion](https://www.framer.com/motion/), [Lucide Icons](https://lucide.dev), Web Audio API
 - **Database & Auth**: [Supabase](https://supabase.com) (PostgreSQL, Google OAuth via `@supabase/ssr`, RLS, RPCs, `pg_cron` daily wipe)
 - **Moderation**: [OpenAI Moderation API](https://platform.openai.com/docs/guides/moderation) (`omni-moderation-latest`)
@@ -110,25 +110,34 @@ Tags are derived dynamically on the client across the full live cycle (max 1 tag
 ```text
 kyt/
 ├── app/
+│   ├── about/                  # Static About page & maker note
 │   ├── admin/                  # Moderation, Insights analytics & prompt queue console
 │   ├── api/
 │   │   ├── account/            # JSON vault export & permanent account deletion
 │   │   ├── admin/              # Moderation, prompt queue & Insights snapshot endpoints
+│   │   ├── me/state/           # Deferred signed-in settings, activity, unlocks & quota
 │   │   ├── notifications/      # Activity feed fetch, mark-as-read & soft-dismiss
 │   │   ├── replies/            # Anonymous thread fetch & reply creation
 │   │   ├── reports/            # Structured user report submission
 │   │   ├── settings/           # Card presets, sound toggle & author blocks
 │   │   ├── thoughts/           # Thought creation & 14-day soft-delete
-│   │   └── track/              # Zero-PII share, click & daily funnel tracking
+│   │   ├── track/              # Zero-PII share, click & daily funnel tracking
+│   │   └── vault/              # Lazy Private Vault & Cycle Survivors loader
 │   ├── auth/callback/          # Google OAuth callback handler
-│   ├── privacy/ & terms/       # Legal pages
-│   ├── t/[id]/                 # Public share permalink + dynamic OG image route
-│   ├── globals.css             # Dual-theme tokens & pure-CSS rare surface textures
-│   ├── layout.tsx              # Root fonts, zero-flash theme init, viewport & PWA metadata
+│   ├── privacy/ & terms/       # Static legal pages
+│   ├── t/[id]/                 # Public share permalink (noindex) + dynamic OG image
+│   ├── globals.css             # Dual-theme tokens, rare textures & splash animations
+│   ├── layout.tsx              # Root fonts, zero-flash theme init, metadata & viewport
+│   ├── loading.tsx             # Native first-byte splash loader
 │   ├── manifest.ts             # Web app manifest
-│   └── page.tsx                # Main server-hydrated board entry
+│   ├── opengraph-image.tsx     # Static root 1200x630 Open Graph card
+│   ├── page.tsx                # Critical-path SSR board entry + JSON-LD
+│   ├── robots.ts               # Crawl rules & sitemap pointer
+│   └── sitemap.ts              # Static XML sitemap
 ├── components/
-│   ├── KytShell.tsx            # Responsive desktop sidebar + mobile shell & theme switch
+│   ├── KytShell.tsx            # Responsive shell, dynamic code-splitting & lazy hydration
+│   ├── BrandLoader.tsx         # Pure-CSS + SVG splash & lazy-panel loader
+│   ├── CycleCountdown.tsx      # Isolated 1-second 00:00 UTC countdown widget
 │   ├── LogoMark.tsx            # Theme-aware transparent inline SVG logo mark
 │   ├── MasonryColumns.tsx      # Staggered 2-column masonry layout (md+)
 │   ├── ThoughtCard.tsx         # Surface-styled thought card, tags & actions
@@ -139,11 +148,12 @@ kyt/
 │   ├── ReportModal.tsx         # Structured report reason modal
 │   ├── ActivityDrawer.tsx      # Replies, milestones, skin unlocks & Survivor alerts
 │   ├── SettingsDrawer.tsx      # Appearance, presets, rare skins, export & blocks
+│   ├── InstallPromptBanner.tsx # Mobile Android PWA install banner & iOS home-screen guide
 │   ├── SignInModal.tsx         # Google OAuth sign-in modal
-│   ├── InfoModal.tsx           # First-visit intro modal & info sheet
+│   ├── InfoModal.tsx           # First-visit intro modal (with maker note) & info sheet
 │   └── AdminConsole.tsx        # Moderation, Live, Insights, Prompts & Ghost admin UI
 ├── lib/
-│   ├── supabase/               # Browser, SSR server, proxy & admin clients
+│   ├── supabase/               # Browser, SSR server, cookie-gated proxy & admin clients
 │   ├── frequencies.ts          # Channels & allowance constants
 │   ├── logoMark.ts             # Vector logo paths & Path2D canvas renderer
 │   ├── masonry.ts              # Deterministic height estimator & 2-column balancer
@@ -155,10 +165,12 @@ kyt/
 │   ├── unlocks.ts              # 7 milestone skin definitions & progress helpers
 │   ├── unlocks-server.ts       # Server-side milestone unlocks & notification sync
 │   ├── useFeedUpdates.ts       # Throttled feed polling & floating reload pill hook
+│   ├── useInstallPrompt.ts     # Mobile PWA platform detection & install prompt hook
+│   ├── useVisualViewport.ts    # iOS Safari / PWA keyboard-aware visual viewport hook
 │   ├── moderation.ts           # Text sanitization & moderation pipeline
 │   ├── security.ts             # Request origin & input validation helpers
 │   └── admin.ts                # Admin authorization guard
-└── proxy.ts                    # Supabase SSR session refresh proxy
+└── proxy.ts                    # Cookie-gated Supabase SSR auth proxy (local getClaims)
 ```
 
 ---
