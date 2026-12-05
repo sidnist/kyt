@@ -196,7 +196,7 @@ export default function InstallPromptBanner({
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 20, opacity: 0 }}
           transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-          className="md:hidden fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-full max-w-[430px] px-3 z-30 pointer-events-none"
+          className="md:hidden fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-full max-w-[430px] px-3 z-30 pointer-events-none"
         >
           <div className="pointer-events-auto rounded-2xl bg-[#FAF9F6]/95 dark:bg-[#0E0E11]/95 backdrop-blur-md border border-stone-300/90 dark:border-zinc-800 px-3.5 py-3 shadow-xl flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
