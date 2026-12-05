@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowUp,
   Bell,
@@ -105,7 +105,6 @@ export default function KytShell({
   initialMockReload?: boolean
 }) {
   const router = useRouter()
-  const prefersReducedMotion = useReducedMotion()
   const [isRefreshingFeed, startRefreshTransition] = useTransition()
   const [reloadingFromMode, setReloadingFromMode] = useState<FeedReloadPillMode>(null)
   const [thoughts, setThoughts] = useState<PublicThought[]>(initialThoughts)
@@ -1243,38 +1242,41 @@ export default function KytShell({
       <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 pointer-events-none flex justify-center px-4 pb-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.25rem))]">
         <nav
           aria-label="Primary navigation"
-          className="kyt-floating-dock pointer-events-auto w-full max-w-[340px] rounded-full p-1.5 grid grid-cols-3 items-center gap-1"
+          className="kyt-floating-dock relative overflow-hidden pointer-events-auto w-full max-w-[340px] rounded-full p-1.5 grid grid-cols-3 items-center gap-1"
         >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-1.5 grid grid-cols-3 gap-1"
+          >
+            <span
+              style={{
+                transform:
+                  activeTab === 'vault'
+                    ? 'translate3d(calc(200% + 0.5rem), 0, 0)'
+                    : 'translate3d(0, 0, 0)',
+              }}
+              className="kyt-dock-active-pill h-full w-full rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none will-change-transform"
+            />
+          </div>
+
           <button
             type="button"
             onClick={() => handleSwitchTab('feed')}
             aria-current={activeTab === 'feed' ? 'page' : undefined}
-            className={`relative min-h-[44px] rounded-full flex items-center justify-center gap-1.5 px-3 font-mono text-[11px] transition cursor-pointer ${
+            className={`relative z-10 min-h-[44px] rounded-full flex items-center justify-center gap-1.5 px-3 font-mono text-[11px] transition cursor-pointer ${
               activeTab === 'feed'
                 ? 'text-zinc-950 dark:text-white font-semibold'
                 : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100'
             }`}
           >
-            {activeTab === 'feed' && (
-              <motion.span
-                layoutId="mobile-dock-active-pill"
-                transition={
-                  prefersReducedMotion
-                    ? { duration: 0 }
-                    : { type: 'spring', stiffness: 420, damping: 32 }
-                }
-                className="kyt-dock-active-pill absolute inset-0 rounded-full"
-                aria-hidden="true"
-              />
-            )}
-            <Flame className="relative z-10 w-4 h-4 shrink-0" />
-            <span className="relative z-10">feed</span>
+            <Flame className="w-4 h-4 shrink-0" />
+            <span>feed</span>
           </button>
 
           <button
             type="button"
             onClick={() => openComposer()}
-            className="min-h-[44px] rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 active:scale-95 font-mono text-xs font-semibold flex items-center justify-center gap-1.5 px-4 shadow-sm transition cursor-pointer"
+            className="relative z-10 min-h-[44px] rounded-full bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200 active:scale-95 font-mono text-xs font-semibold flex items-center justify-center gap-1.5 px-4 shadow-sm transition cursor-pointer"
           >
             <Plus className="w-4 h-4 shrink-0" />
             <span>key</span>
@@ -1284,26 +1286,14 @@ export default function KytShell({
             type="button"
             onClick={() => handleSwitchTab('vault')}
             aria-current={activeTab === 'vault' ? 'page' : undefined}
-            className={`relative min-h-[44px] rounded-full flex items-center justify-center gap-1.5 px-3 font-mono text-[11px] transition cursor-pointer ${
+            className={`relative z-10 min-h-[44px] rounded-full flex items-center justify-center gap-1.5 px-3 font-mono text-[11px] transition cursor-pointer ${
               activeTab === 'vault'
                 ? 'text-zinc-950 dark:text-white font-semibold'
                 : 'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100'
             }`}
           >
-            {activeTab === 'vault' && (
-              <motion.span
-                layoutId="mobile-dock-active-pill"
-                transition={
-                  prefersReducedMotion
-                    ? { duration: 0 }
-                    : { type: 'spring', stiffness: 420, damping: 32 }
-                }
-                className="kyt-dock-active-pill absolute inset-0 rounded-full"
-                aria-hidden="true"
-              />
-            )}
-            <Lock className="relative z-10 w-4 h-4 shrink-0" />
-            <span className="relative z-10">vault</span>
+            <Lock className="w-4 h-4 shrink-0" />
+            <span>vault</span>
           </button>
         </nav>
       </div>
