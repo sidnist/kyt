@@ -142,7 +142,7 @@ export default async function SharedThoughtPage({
 
   if (!thought) {
     return (
-      <main className="flex-1 min-w-0 w-full max-w-md mx-auto px-5 py-12 flex flex-col justify-between">
+      <main className="flex-1 min-w-0 w-full max-w-md mx-auto px-5 pt-[calc(3rem+env(safe-area-inset-top))] pb-12 md:py-12 flex flex-col justify-between">
         <Link href="/" className="inline-flex items-center w-fit">
           <LogoMark aria-label="kyt" className="h-6 w-auto text-zinc-950 dark:text-white" />
         </Link>
@@ -179,7 +179,7 @@ export default async function SharedThoughtPage({
   const fontClass = FONT_CLASS[thought.font as FontId] ?? FONT_CLASS.clean
 
   return (
-    <main className="flex-1 min-w-0 w-full max-w-md mx-auto px-5 py-8 flex flex-col justify-between">
+    <main className="flex-1 min-w-0 w-full max-w-md mx-auto px-5 pt-[calc(2rem+env(safe-area-inset-top))] pb-8 md:py-8 flex flex-col justify-between">
       <div className="flex items-center justify-between">
         <Link href="/" className="inline-flex items-center">
           <LogoMark aria-label="kyt" className="h-6 w-auto text-zinc-950 dark:text-white" />

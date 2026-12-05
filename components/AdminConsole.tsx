@@ -589,7 +589,8 @@ export default function AdminConsole({
   return (
     <div className="flex-1 min-w-0 w-full max-w-6xl mx-auto flex flex-col bg-[#FAF9F6] dark:bg-[#09090B] lg:border-x lg:border-stone-200/90 dark:lg:border-zinc-900">
       {/* Header */}
-      <header className="sticky top-0 z-30 bg-[#FAF9F6]/95 dark:bg-[#09090B]/95 backdrop-blur-md border-b border-stone-200/90 dark:border-zinc-900 px-4 lg:px-8 py-3 flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-30 bg-[#FAF9F6]/95 dark:bg-[#09090B]/95 backdrop-blur-md border-b border-stone-200/90 dark:border-zinc-900 pt-[env(safe-area-inset-top)] lg:pt-0">
+        <div className="px-4 lg:px-8 py-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             href="/"
@@ -643,6 +644,7 @@ export default function AdminConsole({
             <RefreshCw className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">refresh</span>
           </button>
+        </div>
         </div>
       </header>
 

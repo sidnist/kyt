@@ -910,7 +910,8 @@ export default function KytShell({
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Mobile & Tablet Header */}
-        <header className="lg:hidden sticky top-0 z-30 bg-[#FAF9F6]/90 dark:bg-[#09090B]/90 backdrop-blur-md border-b border-stone-200/90 dark:border-zinc-900 px-4 py-3 flex items-center justify-between gap-2">
+        <header className="lg:hidden sticky top-0 z-30 bg-[#FAF9F6]/90 dark:bg-[#09090B]/90 backdrop-blur-md border-b border-stone-200/90 dark:border-zinc-900 pt-[env(safe-area-inset-top)]">
+          <div className="px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <LogoMark
               aria-label="kyt"
@@ -998,11 +999,12 @@ export default function KytShell({
               </>
             )}
           </div>
+          </div>
         </header>
 
         <main className="flex-1 min-w-0 px-4 pt-4 pb-24 lg:px-8 lg:py-7 lg:pb-12">
           {/* Zero-height sticky floating feed reload pill */}
-          <div className="sticky top-16 lg:top-5 z-20 h-0 overflow-visible flex justify-center pointer-events-none">
+          <div className="sticky top-[calc(4rem+env(safe-area-inset-top))] lg:top-5 z-20 h-0 overflow-visible flex justify-center pointer-events-none">
             <AnimatePresence>
               {visiblePillMode && (
                 <motion.div

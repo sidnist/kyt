@@ -84,7 +84,7 @@ const US_CATEGORIES = [
 
 export default function PrivacyPage() {
   return (
-    <div className="flex-1 w-full max-w-3xl mx-auto px-5 py-8 md:py-12 text-zinc-700 dark:text-zinc-300">
+    <div className="flex-1 w-full max-w-3xl mx-auto px-5 pt-[calc(2rem+env(safe-area-inset-top))] pb-8 md:py-12 text-zinc-700 dark:text-zinc-300">
       {/* Header */}
       <header className="flex items-center justify-between pb-6 mb-8 border-b border-stone-200/90 dark:border-zinc-900">
         <Link href="/" className="flex items-center gap-3 group">

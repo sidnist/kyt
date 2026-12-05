@@ -35,7 +35,7 @@ export function IosInstallSheet({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="md:hidden fixed inset-0 z-50 bg-black/45 dark:bg-black/80 backdrop-blur-sm flex items-end justify-center p-4"
+          className="md:hidden fixed inset-0 z-50 bg-black/45 dark:bg-black/80 backdrop-blur-sm flex items-end justify-center px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))]"
           onClick={onClose}
         >
           <motion.div

@@ -38,7 +38,7 @@ export default function SignInModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/45 dark:bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/45 dark:bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] sm:p-4">
       <div className="w-full max-w-[390px] bg-[#FAF9F6] dark:bg-[#0E0E11] border border-stone-300/90 dark:border-zinc-800 rounded-2xl p-6 space-y-5 shadow-2xl">
         <div className="flex items-center justify-between">
           <span className="font-mono text-xs tracking-widest text-zinc-600 dark:text-zinc-400 uppercase">
